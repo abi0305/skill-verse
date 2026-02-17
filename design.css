@@ -1,0 +1,75 @@
+
+p{
+font-size:large;
+color: blue;
+margin-left:10px;
+}
+body{
+    background-color: skyblue;
+}
+h1{
+    text-5xl;
+}
+h2{
+    font-size: x-large;
+    color:black;
+    margin: left;
+}
+h3{
+    font-size: medium;
+    color:black;
+}
+
+.left-div
+{
+    height: 500px;width:950px;
+    border-radius: 1em;
+    float: left;
+}
+.image-div{
+    margin-left: 650px;
+}
+.right-div
+{
+    height: 500px;width: 500px;
+    float: right;
+}
+.down-div
+{
+    height: 500px;width: 500px;
+    float: left;
+    
+}
+.image1-div
+{
+    float: left;
+}
+.image2-div
+{
+    margin-right: 50px;
+    float: inline-end;
+
+}
+.image3-div
+{
+    float: inline-start;
+    margin-left: 100px;
+    margin-top: 0%;
+}
+.list1
+{
+    margin-left: 200px;
+    margin-top: 70%;
+}
+.list2
+{
+    margin-left: 500px;
+    margin-top: 70%;
+
+}
+.list3
+{
+    margin-left: 800px;
+    margin-top: 25%;
+}
+
