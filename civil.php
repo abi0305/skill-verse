@@ -24,9 +24,8 @@
             <h2 class="text-lg md:text-xl font-medium text-blue-100 mt-1">Ramanathapuram</h2>
         </div>
     </header>
-
-    <!-- NAVIGATION -->
     <?php include 'navbar.php'; ?>
+
         <!-- About Section -->
         <section class="mb-16">
             <h3 class="text-3xl font-bold text-blue-900 border-b-4 border-blue-500 inline-block mb-6 pb-2">ABOUT</h3>
