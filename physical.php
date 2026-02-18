@@ -25,19 +25,7 @@
         </div>
     </header>
 
-    <!-- NAVIGATION -->
-    <nav class="bg-blue-900 text-white shadow-md sticky top-0 z-50">
-        <ul class="flex flex-wrap justify-center gap-x-6 md:gap-x-10 py-4 font-semibold text-sm md:text-base">
-            <li class="relative group"><a href="project.php" class="px-2 hover:text-yellow-300 transition-colors">Home</a></li>
-            <li class="relative group"><a href="project.php" class="px-2 hover:text-yellow-300 transition-colors">Administration</a></li>
-            <li class="relative group"><a href="project.php" class="px-2 hover:text-yellow-300 transition-colors">Academic</a></li>
-            <li class="relative group"><a href="project.php" class="px-2 hover:text-yellow-300 transition-colors">Department</a></li>
-            <li class="relative group"><a href="project.php" class="px-2 hover:text-yellow-300 transition-colors">Gallery</a></li>
-            <li class="relative group"><a href="project.php" class="px-2 hover:text-yellow-300 transition-colors">Admission</a></li>
-            <li class="relative group"><a href="project.php" class="px-2 hover:text-yellow-300 transition-colors">Placement</a></li>
-            <li class="relative group"><a href="project.php" class="px-2 hover:text-yellow-300 transition-colors">Download</a></li>
-        </ul>
-    </nav>
+   <?php include 'navbar.php'; ?>
         
         <!-- About Section -->
        
@@ -60,6 +48,7 @@
         </section>
 
     </div>
+    <?php include 'footer.php'; ?>
 
 </body>
 </html>
