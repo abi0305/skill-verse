@@ -24,19 +24,8 @@
         </div>
     </header>
 
-    <!-- NAVIGATION -->
-    <nav class="bg-blue-900 text-white shadow-md sticky top-0 z-50">
-        <ul class="flex flex-wrap justify-center gap-x-6 md:gap-x-10 py-4 font-semibold text-sm md:text-base">
-            <li class="relative group"><a href="project.php" class="px-2 hover:text-yellow-300 transition-colors">Home</a></li>
-            <li class="relative group"><a href="project.php" class="px-2 hover:text-yellow-300 transition-colors">Administration</a></li>
-            <li class="relative group"><a href="project.php" class="px-2 hover:text-yellow-300 transition-colors">Academic</a></li>
-            <li class="relative group"><a href="project.php" class="px-2 hover:text-yellow-300 transition-colors">Department</a></li>
-            <li class="relative group"><a href="project.php" class="px-2 hover:text-yellow-300 transition-colors">Gallery</a></li>
-            <li class="relative group"><a href="project.php" class="px-2 hover:text-yellow-300 transition-colors">Admission</a></li>
-            <li class="relative group"><a href="project.php" class="px-2 hover:text-yellow-300 transition-colors">Placement</a></li>
-            <li class="relative group"><a href="project.php" class="px-2 hover:text-yellow-300 transition-colors">Download</a></li>
-        </ul>
-    </nav>
+   
+    <?php include 'navbar.php'; ?>
 
     <!-- MAIN CONTENT -->
     <main class="flex-grow max-w-7xl mx-auto px-6 py-12 w-full flex justify-center items-start">
@@ -84,44 +73,8 @@
 
     </main>
 
-    <!-- FOOTER -->
-    <footer class="bg-gray-900 text-gray-200 py-10 mt-auto">
-        <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-8 px-6">
-            <div>
-                <h3 class="font-bold text-white text-lg mb-4 border-b border-gray-700 pb-2 inline-block">Quick Links</h3>
-                <ul class="space-y-2 text-sm text-gray-400">
-                    <li class="hover:text-amber-400 transition-colors cursor-pointer">Anna University</li>
-                    <li class="hover:text-amber-400 transition-colors cursor-pointer">UGC</li>
-                    <li class="hover:text-amber-400 transition-colors cursor-pointer">AICTE</li>
-                    <li class="hover:text-amber-400 transition-colors cursor-pointer">NPTEL</li>
-                    <li class="hover:text-amber-400 transition-colors cursor-pointer">SWAYAM</li>
-                </ul>
-            </div>
-            <div>
-                <h3 class="font-bold text-white text-lg mb-4 border-b border-gray-700 pb-2 inline-block">Important Links</h3>
-                <ul class="space-y-2 text-sm text-gray-400">
-                    <li class="hover:text-amber-400 transition-colors cursor-pointer">Alumni</li>
-                    <li class="hover:text-amber-400 transition-colors cursor-pointer">Antiragging</li>
-                    <li class="hover:text-amber-400 transition-colors cursor-pointer">Grievance Redressal</li>
-                    <li class="hover:text-amber-400 transition-colors cursor-pointer">Online Feedback</li>
-                    <li class="hover:text-amber-400 transition-colors cursor-pointer">Contact Us</li>
-                </ul>
-            </div>
-            <div>
-                <h3 class="font-bold text-white text-lg mb-4 border-b border-gray-700 pb-2 inline-block">Address</h3>
-                <p class="text-sm leading-relaxed text-gray-400">
-                    University College of Engineering<br>
-                    Pullangudi, Ramanathapuram<br>
-                    Tamil Nadu – 623 513<br>
-                    <span class="block mt-2">Email: <a href="mailto:ucermd@gmail.com" class="hover:text-amber-400">ucermd@gmail.com</a></span>
-                    Phone: <span class="hover:text-amber-400">04567-260262</span>
-                </p>
-            </div>
-        </div>
-        <div class="max-w-7xl mx-auto text-center mt-8 pt-8 border-t border-gray-800 text-xs text-gray-500">
-            &copy; 2024 University College of Engineering Ramanathapuram. All Rights Reserved.
-        </div>
-    </footer>
+   
+    <?php include 'footer.php'; ?>
 
 </body>
 </html>
