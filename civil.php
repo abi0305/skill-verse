@@ -12,22 +12,13 @@
 </head>
 <body class="bg-gray-50 text-gray-800">
 
-    <div class="max-w-7xl mx-auto px-6 py-12">
+    
         <!-- HEADER -->
-    <header class="bg-blue-800 text-white py-6 shadow-lg">
-        <!-- LOGO -->
-        <div class="flex justify-center mt-6">
-            <img src="au.png" alt="AU Logo" class="w-28 h-28 md:w-32 md:h-32 rounded-full shadow-lg border-4 border-white/20">
-        </div>
-        <div class="text-center mt-4">
-            <h1 class="text-2xl md:text-3xl font-bold text-amber-400 tracking-wide uppercase">University College of Engineering</h1>
-            <h2 class="text-lg md:text-xl font-medium text-blue-100 mt-1">Ramanathapuram</h2>
-        </div>
-    </header>
+  <?php include 'header.php';?>
     <?php include 'navbar.php'; ?>
 
         <!-- About Section -->
-        <section class="mb-16">
+        <section class="mb-20">
             <h3 class="text-3xl font-bold text-blue-900 border-b-4 border-blue-500 inline-block mb-6 pb-2">ABOUT</h3>
             <p class="text-lg leading-relaxed text-gray-700 text-justify bg-white p-6 rounded-lg shadow-sm border border-gray-100">
                 Greetings from the Department of Civil Engineering. The Department of Civil Engineering was started in the year 2008. The department offers an undergraduate program in Civil Engineering, and Civil Engineering (Tamil Medium). The Department has a highly competitive under graduate programme which prepare students to be the best in their profession. The sanctioned students’ strengths of B.E. Civil Engineering and B.E. Civil Engineering (Tamil) are 60 and 60 respectively. Our Laboratories have been very well established not only to cover complete syllabus but to motivate students to learn beyond the syllabus which develops complete knowledge of the subject. The department has well qualified and committed faculties to guide and mentor the students’ community. The Department prides itself on preparing the students for creative careers in industries, academia and Government agencies. Our alumni, many of whom have gone on to become top executives, business leaders, and entrepreneurs both in India and abroad.
@@ -35,7 +26,7 @@
         </section>
 
         <!-- Laboratories Section -->
-        <section class="mb-16">
+        <section class="mb-20">
             <h3 class="text-3xl font-bold text-blue-900 border-b-4 border-blue-500 inline-block mb-6 pb-2">LABORATORIES</h3>
             <ul class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 <li class="bg-white p-4 rounded-lg shadow-sm border-l-4 border-blue-500 hover:shadow-md transition-shadow">STRENGTH OF MATERIALS LAB</li>
@@ -49,7 +40,7 @@
         </section>
 
         <!-- Consultancy Section -->
-        <section class="mb-16">
+        <section class="mb-20">
             <h3 class="text-3xl font-bold text-blue-900 border-b-4 border-blue-500 inline-block mb-6 pb-2">CONSULTANCY</h3>
             <ul class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <li class="flex items-start bg-white p-4 rounded-lg shadow-sm border border-gray-100 hover:border-blue-200 transition-colors">

@@ -7,7 +7,7 @@
       <h3 class="font-bold mb-3">Quick Links</h3>
       <ul class="space-y-1 text-sm">
         <li><a href="https://www.annauniv.edu" target="_blank" class="hover:text-yellow-400">Anna university</a></li>
-        <li><a href="http://cfr.annauniv.edu/" target="_blank" class="hover:text-yellow-400">Center for research/a></li>
+        <li><a href="http://cfr.annauniv.edu/" target="_blank" class="hover:text-yellow-400">Center for research</a></li>
         <li><a href="https://www.annauniv.edu/constituent_colleges.php" target="_blank" class="hover:text-yellow-400">Other constituent colleges</a></li>
         <li><a href="https://www.ugc.gov.in/" target="_blank" class="hover:text-yellow-400">UGC</a></li>
         <li><a href="https://www.aicte-india.org" target="_blank" class="hover:text-yellow-400">AICTE</a></li>
