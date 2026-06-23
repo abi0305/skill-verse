@@ -213,10 +213,8 @@
     <li>
       <a href="login.php" class="px-2 hover:text-yellow-300">Login</a>
     </li>
-    <li>
-      <a href="login_atten.php" class="px-2 hover:text-yellow-300">Student attendance portal</a>
-    </li>
-
+    
 
   </ul>
+  
 </nav>

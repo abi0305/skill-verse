@@ -266,6 +266,68 @@
   </div>
 </div>
 
+<!-- ATTENDANCE MANAGEMENT BANNER -->
+<div class="max-w-7xl mx-auto px-6 pb-2 pt-8">
+  <div class="relative overflow-hidden rounded-[2.5rem] shadow-2xl bg-gradient-to-br from-blue-900 via-indigo-900 to-purple-900 group">
+    
+    <!-- Abstract Background Pattern -->
+    <div class="absolute inset-0 opacity-10 pointer-events-none" style="background-image: radial-gradient(circle at 2px 2px, white 1px, transparent 0); background-size: 32px 32px;"></div>
+    <div class="absolute -top-24 -right-24 w-96 h-96 bg-blue-500 rounded-full blur-[120px] opacity-20 group-hover:opacity-30 transition-opacity duration-1000"></div>
+    <div class="absolute -bottom-24 -left-24 w-96 h-96 bg-purple-500 rounded-full blur-[120px] opacity-20 group-hover:opacity-30 transition-opacity duration-1000"></div>
+
+    <div class="relative z-10 p-10 md:p-14">
+      <div class="flex flex-col lg:flex-row items-center justify-between gap-12">
+        
+        <div class="max-w-2xl text-center lg:text-left">
+          <div class="inline-flex items-center gap-3 bg-white/10 backdrop-blur-md px-4 py-2 rounded-full border border-white/10 mb-6 mx-auto lg:mx-0">
+            <span class="flex h-2 w-2 rounded-full bg-amber-400 animate-pulse"></span>
+            <span class="text-white text-xs font-bold uppercase tracking-widest">Attendance System 2.0</span>
+          </div>
+          <h2 class="text-4xl md:text-5xl font-black text-white leading-[1.1] mb-6 tracking-tight">
+            Seamless Attendance <br><span class="text-amber-400">Tracking & Reporting</span>
+          </h2>
+          <p class="text-blue-100/80 text-lg md:text-xl font-medium leading-relaxed max-w-xl">
+            A centralized portal for students to monitor their academic progress and for staff to manage daily records efficiently.
+          </p>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-6 w-full lg:w-auto">
+          <!-- Student Access -->
+          <a href="student_login.php" class="flex-1 lg:w-72 bg-white/5 hover:bg-white/10 backdrop-blur-md border border-white/20 p-8 rounded-[2rem] text-center transition-all duration-300 transform hover:-translate-y-2 group/btn relative overflow-hidden">
+            <div class="absolute inset-0 bg-gradient-to-br from-amber-400/10 to-transparent opacity-0 group-hover/btn:opacity-100 transition-opacity"></div>
+            <div class="relative z-10">
+              <div class="w-16 h-16 bg-amber-400 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-lg shadow-amber-400/20 group-hover/btn:scale-110 transition-transform">
+                <i class="fas fa-user-graduate text-blue-900 text-2xl"></i>
+              </div>
+              <h3 class="text-white font-bold text-xl mb-2">Student Portal</h3>
+              <p class="text-blue-200 text-sm font-medium mb-6">Check percentage & detailed reports</p>
+              <span class="inline-flex items-center gap-2 text-amber-400 font-bold text-sm uppercase tracking-widest group-hover/btn:gap-3 transition-all">
+                Enter Portal <i class="fas fa-chevron-right text-xs"></i>
+              </span>
+            </div>
+          </a>
+
+          <!-- Staff Access -->
+          <a href="login_atten.php" class="flex-1 lg:w-72 bg-blue-600 hover:bg-blue-500 p-8 rounded-[2rem] text-center transition-all duration-300 transform hover:-translate-y-2 group/btn relative overflow-hidden shadow-2xl shadow-blue-900/50">
+            <div class="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent opacity-0 group-hover/btn:opacity-100 transition-opacity"></div>
+            <div class="relative z-10">
+              <div class="w-16 h-16 bg-white rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-lg group-hover/btn:scale-110 transition-transform">
+                <i class="fas fa-user-shield text-blue-600 text-2xl"></i>
+              </div>
+              <h3 class="text-white font-bold text-xl mb-2">Staff Portal</h3>
+              <p class="text-blue-100/80 text-sm font-medium mb-6">Manage records & daily attendance</p>
+              <span class="inline-flex items-center gap-2 text-white font-bold text-sm uppercase tracking-widest group-hover/btn:gap-3 transition-all">
+                Sign In Now <i class="fas fa-chevron-right text-xs"></i>
+              </span>
+            </div>
+          </a>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
 
 <!-- SERVICES SECTION -->
 <div class="max-w-7xl mx-auto py-10 px-6">
@@ -293,6 +355,67 @@
     </div>
 
   </div>
+</div>
+
+<!-- HELPDESK BANNER -->
+<div class="max-w-7xl mx-auto px-6 pb-12 mt-4">
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+    
+    <!-- Student Helpdesk -->
+    <a href="complaint_form.php" class="group relative block overflow-hidden rounded-2xl shadow-xl transition-all duration-500 hover:shadow-2xl hover:-translate-y-2">
+      <div class="absolute inset-0 bg-gradient-to-r from-teal-700 to-emerald-600 opacity-90 group-hover:opacity-100 transition-opacity duration-500 z-0"></div>
+      <div class="relative z-10 p-8 flex flex-col items-center justify-center text-center h-full">
+        <div class="w-20 h-20 bg-white/20 rounded-full flex items-center justify-center mb-4 backdrop-blur-sm group-hover:scale-110 transition-transform duration-500">
+          <span class="text-4xl text-white">🎓</span>
+        </div>
+        <h2 class="text-2xl font-bold tracking-tight mb-2 text-white">Student & Staff Helpdesk</h2>
+        <p class="text-teal-100 mb-4">Lodge complaints on infrastructure, hostel, or academics.</p>
+        <div class="bg-white text-emerald-800 px-6 py-2 rounded-full font-bold shadow-lg group-hover:bg-teal-50 transition-all duration-300">
+          File a Complaint
+        </div>
+      </div>
+    </a>
+    
+    <!-- Staff Helpdesk -->
+    <a href="track_complaint.php" class="group relative block overflow-hidden rounded-2xl shadow-xl transition-all duration-500 hover:shadow-2xl hover:-translate-y-2">
+      <div class="absolute inset-0 bg-gradient-to-r from-indigo-700 to-purple-600 opacity-90 group-hover:opacity-100 transition-opacity duration-500 z-0"></div>
+      <div class="relative z-10 p-8 flex flex-col items-center justify-center text-center h-full">
+        <div class="w-20 h-20 bg-white/20 rounded-full flex items-center justify-center mb-4 backdrop-blur-sm group-hover:scale-110 transition-transform duration-500">
+          <span class="text-4xl text-white">👨‍🏫</span>
+        </div>
+        <h2 class="text-2xl font-bold tracking-tight mb-2 text-white">Helpdesk Administrator</h2>
+        <p class="text-indigo-100 mb-4">Track, manage, and resolve student and staff grievances seamlessly.</p>
+        <div class="bg-white text-indigo-800 px-6 py-2 rounded-full font-bold shadow-lg group-hover:bg-indigo-50 transition-all duration-300">
+          Manage Complaints
+        </div>
+      </div>
+    </a>
+    
+  </div>
+</div>
+
+<!-- LIBRARY MANAGEMENT BANNER -->
+<div class="max-w-7xl mx-auto px-6 pb-12 mt-4">
+  <a href="home.php" class="group relative block overflow-hidden rounded-2xl shadow-xl transition-all duration-500 hover:shadow-2xl hover:-translate-y-2">
+    <div class="absolute inset-0 bg-gradient-to-r from-blue-900 to-indigo-800 opacity-90 group-hover:opacity-100 transition-opacity duration-500 z-0"></div>
+    <div class="relative z-10 p-10 flex flex-col md:flex-row items-center justify-between">
+      <div class="flex items-center text-white mb-6 md:mb-0">
+        <div class="w-20 h-20 bg-white/20 rounded-full flex items-center justify-center mr-6 backdrop-blur-sm group-hover:scale-110 transition-transform duration-500 flex-shrink-0">
+          <span class="text-4xl">📚</span>
+        </div>
+        <div>
+          <h2 class="text-3xl font-bold tracking-tight mb-2 text-amber-400">Library Management Portal</h2>
+          <p class="text-blue-100 text-lg">Manage books, students, issues, and returns seamlessly from one unified dashboard.</p>
+        </div>
+      </div>
+      <div class="flex-shrink-0">
+        <div class="bg-amber-400 text-blue-900 px-8 py-4 rounded-full font-bold shadow-lg group-hover:bg-yellow-300 group-hover:shadow-amber-400/50 transition-all duration-300 flex items-center text-lg">
+          Access Portal
+          <svg class="w-6 h-6 ml-2 group-hover:translate-x-2 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+        </div>
+      </div>
+    </div>
+  </a>
 </div>
  <?php include 'footer.php'; ?>
 

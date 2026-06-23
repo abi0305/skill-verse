@@ -40,6 +40,7 @@ include "db1.php";
         $query = "
             SELECT s.student_name,
                    b.book_name,
+                   b.department as book_dept,
                    i.issue_date,
                    i.return_date,
                    i.status
@@ -57,10 +58,11 @@ include "db1.php";
         <div class="table-responsive">
         <table class="table table-bordered table-hover text-center align-middle">
 
-            <thead>
+            <thead class="table-dark">
                 <tr>
                     <th>Student Name</th>
                     <th>Book Name</th>
+                    <th>Department</th>
                     <th>Issue Date</th>
                     <th>Return Date</th>
                     <th>Status</th>
@@ -86,7 +88,8 @@ include "db1.php";
 
                 echo "<tr>
                         <td>{$row['student_name']}</td>
-                        <td>{$row['book_name']}</td>
+                        <td class='text-start'>{$row['book_name']}</td>
+                        <td><small class='fw-bold'>{$row['book_dept']}</small></td>
                         <td>{$row['issue_date']}</td>
                         <td>{$row['return_date']}</td>
                         <td>$status_display</td>

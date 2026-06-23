@@ -67,7 +67,16 @@ $result = mysqli_query($conn, $query);
         <div class="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
             <div>
                 <h2 class="text-2xl font-bold text-slate-800">Defaulter List</h2>
-                <p class="text-red-600 text-sm font-semibold">Attendance below 75%</p>
+                <div class="flex items-center gap-4 mt-1">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-3 h-3 bg-amber-400 rounded-full"></span>
+                        <span class="text-xs font-semibold text-slate-500">Average: 50% - 75%</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-3 h-3 bg-red-600 rounded-full animate-pulse"></span>
+                        <span class="text-xs font-semibold text-slate-500">Danger: Below 50%</span>
+                    </div>
+                </div>
             </div>
             
 <form method="POST" class="flex gap-2">
@@ -101,7 +110,7 @@ $result = mysqli_query($conn, $query);
                             <th class="px-6 py-4">Student Name</th>
                             <th class="px-6 py-4">Department</th>
                             <th class="px-6 py-4">Attendance %</th>
-                            <th class="px-6 py-4">Warning</th>
+                            <th class="px-6 py-4">Priority Status</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
@@ -111,16 +120,30 @@ $result = mysqli_query($conn, $query);
                             $percent = ($row['total_days']>0) ? ($row['present_days']/$row['total_days'])*100 : 0;
                             if($percent < 75):
                                 $found = true;
+                                
+                                // Determine status and styling
+                                if($percent >= 50) {
+                                    $status_text = "Average Defaulters";
+                                    $status_class = "bg-amber-100 text-amber-700 border-amber-200";
+                                    $percent_class = "text-amber-600";
+                                } else {
+                                    $status_text = "In Danger Position";
+                                    $status_class = "bg-red-100 text-red-700 border-red-200 animate-pulse";
+                                    $percent_class = "text-red-700";
+                                }
                         ?>
-                        <tr class="hover:bg-red-50/30 transition-colors">
+                        <tr class="hover:bg-slate-50 transition-colors border-b border-slate-100 last:border-0">
                             <td class="px-6 py-4 font-semibold text-slate-800"><?php echo $row['student_name']; ?></td>
                             <td class="px-6 py-4 text-slate-500 text-sm"><?php echo $row['department']; ?></td>
                             <td class="px-6 py-4">
-                                <span class="font-bold text-red-600"><?php echo round($percent,2); ?>%</span>
+                                <span class="font-bold <?php echo $percent_class; ?>"><?php echo round($percent,2); ?>%</span>
                             </td>
                             <td class="px-6 py-4">
-                                <span class="text-xs bg-red-100 text-red-700 px-3 py-1 rounded-full font-bold animate-pulse">
-                                    Action Required
+                                <span class="text-[10px] uppercase tracking-wider border px-3 py-1.5 rounded-full font-bold inline-flex items-center gap-1.5 <?php echo $status_class; ?>">
+                                    <?php if($percent < 50): ?>
+                                        <span class="w-1.5 h-1.5 bg-red-600 rounded-full"></span>
+                                    <?php endif; ?>
+                                    <?php echo $status_text; ?>
                                 </span>
                             </td>
                         </tr>

@@ -174,20 +174,25 @@ Filter
 $percent = ($row['total_days']>0) 
            ? ($row['present_days']/$row['total_days'])*100 
            : 0;
-
-$status_color = $percent >= 75 ? 'text-green-600' : 'text-red-600';
 ?>
-
-<tr class="border-t">
-<td class="p-4 font-semibold"><?=$row['student_name']?></td>
-<td class="p-4"><?=$row['department']?></td>
-<td class="p-4"><?=$row['year']?></td>
-<td class="p-4"><?=$row['present_days']?></td>
-<td class="p-4"><?=$row['total_days']?></td>
-<td class="p-4"><?=round($percent,2)?>%</td>
-<td class="p-4 <?=$status_color?>">
-<?=$percent>=75 ? "Safe" : "Defaulter"?>
-</td>
+<tr class="border-t hover:bg-slate-50 transition-colors">
+    <td class="p-4 font-semibold"><?=$row['student_name']?></td>
+    <td class="p-4"><?=$row['department']?></td>
+    <td class="p-4"><?=$row['year']?></td>
+    <td class="p-4 text-center"><?=$row['present_days']?></td>
+    <td class="p-4 text-center"><?=$row['total_days']?></td>
+    <td class="p-4 text-center font-bold"><?=round($percent,2)?>%</td>
+    <td class="p-4">
+        <?php 
+        if($percent >= 75) {
+            echo '<span class="text-green-600 font-bold uppercase text-[10px] tracking-wide bg-green-50 px-3 py-1 rounded-full border border-green-100 flex items-center justify-center">Safe</span>';
+        } elseif($percent >= 50) {
+            echo '<span class="text-amber-600 font-bold uppercase text-[10px] tracking-wide bg-amber-50 px-3 py-1 rounded-full border border-amber-100 flex items-center justify-center">Average Defaulter</span>';
+        } else {
+            echo '<span class="text-red-700 font-bold uppercase text-[10px] tracking-wide bg-red-50 px-3 py-1 rounded-full border border-red-100 animate-pulse flex items-center justify-center">In Danger Position</span>';
+        }
+        ?>
+    </td>
 </tr>
 
 <?php endwhile; ?>

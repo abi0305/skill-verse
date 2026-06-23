@@ -23,124 +23,73 @@ if(isset($_POST['login'])){
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login | UCER</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <title>Staff Login | UCER</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        :root {
-            --bg: lightblue;
-            --text: #171717;
-            --muted: #737373;
-            --border: #e5e5e5;
-            --accent: #000000;
-            --error: #ef4444;
-        }
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        body {
-            font-family: 'Inter', sans-serif;
-            background-color: var(--bg);
-            color: var(--text);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            min-height: 100vh;
-            padding: 20px;
-        }
-        .login-container {
-            width: 100%;
-            max-width: 360px;
-            animation: fadeIn 0.4s ease-out;
-        }
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(10px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-        .header {
-            margin-bottom: 32px;
-            text-align: center;
-        }
-        .header h1 {
-            font-size: 24px;
-            font-weight: 600;
-            letter-spacing: -0.5px;
-            margin-bottom: 8px;
-        }
-        .header p {
-            font-size: 14px;
-            color: var(--muted);
-        }
-        form {
-            display: flex;
-            flex-direction: column;
-            gap: 16px;
-        }
-        .input-group {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-        }
-        label {
-            font-size: 13px;
-            font-weight: 500;
-            color: var(--text);
-        }
-        input {
-            width: 100%;
-            padding: 10px 12px;
-            font-size: 14px;
-            border: 1px solid var(--border);
-            border-radius: 6px;
-            outline: none;
-            transition: border-color 0.2s;
-        }
-        input:focus {
-            border-color: var(--accent);
-        }
-        button {
-            margin-top: 8px;
-            padding: 10px;
-            font-size: 14px;
-            font-weight: 500;
-            background-color: var(--accent);
-            color: white;
-            border: none;
-            border-radius: 6px;
-            cursor: pointer;
-            transition: opacity 0.2s;
-        }
-        button:hover {
-            opacity: 0.9;
-        }
-        .error-msg {
-            font-size: 13px;
-            color: var(--error);
-            margin-bottom: 16px;
-            text-align: center;
-        }
+        body { font-family: 'Inter', sans-serif; }
     </style>
 </head>
-<body>
-    <div class="login-container">
-        <div class="header">
-            <h1>UCER Staff</h1>
-            <p>Sign in to your account</p>
+<body class="bg-gradient-to-br from-slate-900 to-blue-900 min-h-screen text-slate-100 flex items-center justify-center p-6 selection:bg-amber-400 selection:text-slate-900 relative overflow-hidden">
+
+    <!-- Decorative dynamic background circles -->
+    <div class="absolute top-0 left-0 w-96 h-96 bg-blue-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 transform -translate-x-1/2 -translate-y-1/2"></div>
+    <div class="absolute bottom-0 right-0 w-96 h-96 bg-indigo-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 transform translate-x-1/2 translate-y-1/2"></div>
+
+    <div class="max-w-md w-full bg-white text-slate-800 rounded-[2.5rem] shadow-2xl overflow-hidden relative z-10 border border-white/20 backdrop-blur-sm">
+        
+        <!-- Header Section -->
+        <div class="bg-gradient-to-r from-blue-800 to-indigo-700 p-8 text-center relative">
+            <div class="absolute -bottom-6 left-1/2 transform -translate-x-1/2 w-16 h-16 bg-white rounded-2xl flex items-center justify-center shadow-lg rotate-45 border-4 border-indigo-700">
+                <i class="fas fa-user-shield text-blue-700 text-2xl -rotate-45"></i>
+            </div>
+            <h1 class="text-3xl font-bold text-white tracking-tight mb-2">UCER Attendance Portal</h1>
+            
         </div>
 
-        <?php if($error): ?>
-            <div class="error-msg"><?php echo $error; ?></div>
-        <?php endif; ?>
+        <!-- Form Section -->
+        <div class="p-8 pt-12 pb-10">
+            <h2 class="text-xl font-bold text-slate-700 text-center mb-6">Welcome Back</h2>
 
-        <form method="POST">
-            <div class="input-group">
-                <label for="username">Username</label>
-                <input type="text" name="username" id="username" required autocomplete="username">
+            <?php if($error): ?>
+                <div class="bg-red-50 border-l-4 border-red-500 text-red-600 px-4 py-3 rounded-lg flex items-center mb-6 shadow-sm">
+                    <i class="fas fa-exclamation-circle mr-3 text-lg"></i>
+                    <p class="font-medium text-sm"><?php echo $error; ?></p>
+                </div>
+            <?php endif; ?>
+
+            <form method="POST" class="space-y-5">
+                <div class="space-y-2">
+                    <label for="username" class="text-sm font-semibold text-slate-600 ml-1">Username</label>
+                    <div class="relative text-slate-400 focus-within:text-blue-600">
+                        <i class="fas fa-user absolute left-4 top-1/2 transform -translate-y-1/2"></i>
+                        <input type="text" name="username" id="username" required autocomplete="username" placeholder="Enter your username"
+                            class="w-full pl-11 pr-4 py-3.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 font-medium focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all outline-none placeholder-slate-400">
+                    </div>
+                </div>
+
+                <div class="space-y-2">
+                    <label for="password" class="text-sm font-semibold text-slate-600 ml-1">Password</label>
+                    <div class="relative text-slate-400 focus-within:text-blue-600">
+                        <i class="fas fa-lock absolute left-4 top-1/2 transform -translate-y-1/2"></i>
+                        <input type="password" name="password" id="password" required autocomplete="current-password" placeholder="••••••••"
+                            class="w-full pl-11 pr-4 py-3.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 font-medium focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all outline-none placeholder-slate-400">
+                    </div>
+                </div>
+
+                <button type="submit" name="login" class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold py-4 rounded-xl shadow-lg hover:shadow-indigo-500/30 transition-all duration-300 transform hover:-translate-y-0.5 mt-4">
+                    Sign In to Dashboard
+                </button>
+            </form>
+            
+            <div class="text-center mt-6">
+                <a href="index.php" class="text-slate-400 hover:text-blue-600 text-sm font-medium transition-colors">
+                    <i class="fas fa-arrow-left mr-1"></i> Return to Main Website
+                </a>
             </div>
-            <div class="input-group">
-                <label for="password">Password</label>
-                <input type="password" name="password" id="password" required autocomplete="current-password">
-            </div>
-            <button type="submit" name="login">Login</button>
-        </form>
+        </div>
     </div>
+
 </body>
 </html>
