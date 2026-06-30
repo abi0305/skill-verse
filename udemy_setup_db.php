@@ -22,7 +22,8 @@ $sql_users = "CREATE TABLE IF NOT EXISTS `udemy_users` (
     `name` VARCHAR(100) NOT NULL,
     `email` VARCHAR(100) NOT NULL UNIQUE,
     `password` VARCHAR(255) NOT NULL,
-    `role` ENUM('student', 'instructor', 'admin') DEFAULT 'student',
+    `role` ENUM('student', 'instructor', 'admin', 'corporate') DEFAULT 'student',
+    `status` VARCHAR(20) DEFAULT 'active',
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;";
 
@@ -81,6 +82,190 @@ $sql_enrollments = "CREATE TABLE IF NOT EXISTS `udemy_enrollments` (
     UNIQUE KEY `user_course` (`user_id`, `course_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;";
 
+// 7. Create udemy_trainer_profiles table
+$sql_trainer_profiles = "CREATE TABLE IF NOT EXISTS `udemy_trainer_profiles` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `user_id` INT NOT NULL UNIQUE,
+    `college_name` VARCHAR(255) NOT NULL,
+    `department` VARCHAR(100) NOT NULL,
+    `designation` VARCHAR(100) NOT NULL,
+    `experience_years` INT NOT NULL,
+    `skills` TEXT NOT NULL,
+    `certifications` TEXT NOT NULL,
+    `bio` TEXT,
+    `available_days` VARCHAR(255) DEFAULT 'Monday, Tuesday, Wednesday, Thursday, Friday',
+    `available_timings` VARCHAR(255) DEFAULT '9:00 AM - 5:00 PM',
+    `is_verified` TINYINT DEFAULT 0,
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;";
+
+// 8. Create udemy_training_opportunities table
+$sql_training_opps = "CREATE TABLE IF NOT EXISTS `udemy_training_opportunities` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `company_name` VARCHAR(255) NOT NULL,
+    `title` VARCHAR(255) NOT NULL,
+    `duration` VARCHAR(100) NOT NULL,
+    `mode` VARCHAR(50) NOT NULL,
+    `trainees` INT NOT NULL,
+    `budget` VARCHAR(100) NOT NULL,
+    `deadline` DATE NOT NULL,
+    `tags` VARCHAR(255) NOT NULL,
+    `urgent` TINYINT DEFAULT 0,
+    `status` VARCHAR(50) DEFAULT 'matching',
+    `assigned_trainer_id` INT DEFAULT NULL,
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;";
+
+// 9. Create udemy_trainer_applications table
+$sql_trainer_apps = "CREATE TABLE IF NOT EXISTS `udemy_trainer_applications` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `opportunity_id` INT NOT NULL,
+    `trainer_id` INT NOT NULL,
+    `proposed_fee` VARCHAR(100) NOT NULL,
+    `proposal_text` TEXT NOT NULL,
+    `status` VARCHAR(50) DEFAULT 'pending',
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;";
+
+// 10. Create udemy_training_sessions table
+$sql_training_sess = "CREATE TABLE IF NOT EXISTS `udemy_training_sessions` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `opportunity_id` INT NOT NULL,
+    `trainer_id` INT NOT NULL,
+    `title` VARCHAR(255) NOT NULL,
+    `session_date` DATE NOT NULL,
+    `session_time` TIME NOT NULL,
+    `duration` VARCHAR(50) NOT NULL,
+    `mode` VARCHAR(50) NOT NULL,
+    `venue` VARCHAR(255) NOT NULL,
+    `meeting_link` VARCHAR(255) DEFAULT NULL,
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;";
+
+// 11. Create udemy_attendance table
+$sql_attendance = "CREATE TABLE IF NOT EXISTS `udemy_attendance` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `session_id` INT NOT NULL,
+    `student_name` VARCHAR(255) NOT NULL,
+    `student_code` VARCHAR(50) NOT NULL,
+    `is_present` TINYINT DEFAULT 1,
+    `marked_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;";
+
+// 12. Create udemy_assessments table
+$sql_assessments = "CREATE TABLE IF NOT EXISTS `udemy_assessments` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `opportunity_id` INT NOT NULL,
+    `trainer_id` INT NOT NULL,
+    `title` VARCHAR(255) NOT NULL,
+    `type` VARCHAR(100) NOT NULL,
+    `duration_mins` INT NOT NULL,
+    `passing_score` INT NOT NULL,
+    `questions_json` TEXT NOT NULL,
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;";
+
+// 13. Create udemy_student_submissions table
+$sql_submissions = "CREATE TABLE IF NOT EXISTS `udemy_student_submissions` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `assessment_id` INT NOT NULL,
+    `student_name` VARCHAR(255) NOT NULL,
+    `score` INT NOT NULL,
+    `status` VARCHAR(50) DEFAULT 'pending',
+    `is_certified` TINYINT DEFAULT 0,
+    `feedback` TEXT,
+    `submitted_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;";
+
+// 14. Create udemy_trainer_feedback table
+$sql_feedback = "CREATE TABLE IF NOT EXISTS `udemy_trainer_feedback` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `opportunity_id` INT NOT NULL,
+    `trainer_id` INT NOT NULL,
+    `rating` DECIMAL(3,2) NOT NULL,
+    `comment` TEXT NOT NULL,
+    `source` VARCHAR(50) DEFAULT 'corporate',
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;";
+
+// 15. Create udemy_corporate_profiles table
+$sql_corp_profiles = "CREATE TABLE IF NOT EXISTS `udemy_corporate_profiles` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `user_id` INT NOT NULL UNIQUE,
+    `company_name` VARCHAR(255) NOT NULL,
+    `industry` VARCHAR(100) DEFAULT '',
+    `company_size` VARCHAR(50) DEFAULT '',
+    `contact_person` VARCHAR(100) DEFAULT '',
+    `phone` VARCHAR(20) DEFAULT '',
+    `gst_number` VARCHAR(50) DEFAULT '',
+    `address` TEXT,
+    `website` VARCHAR(255) DEFAULT '',
+    `logo_url` VARCHAR(255) DEFAULT '',
+    `is_profile_complete` TINYINT DEFAULT 0,
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;";
+
+// 16. Create udemy_payments table
+$sql_payments = "CREATE TABLE IF NOT EXISTS `udemy_payments` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `user_id` INT NOT NULL,
+    `payment_type` ENUM('video_access','online_class','training_request') NOT NULL,
+    `reference_id` INT DEFAULT NULL,
+    `amount` DECIMAL(10,2) NOT NULL,
+    `currency` VARCHAR(10) DEFAULT 'INR',
+    `razorpay_order_id` VARCHAR(100) DEFAULT '',
+    `razorpay_payment_id` VARCHAR(100) DEFAULT '',
+    `transaction_id` VARCHAR(100) DEFAULT '',
+    `status` ENUM('pending','processing','paid','failed','refunded') DEFAULT 'pending',
+    `payment_method` VARCHAR(50) DEFAULT 'card',
+    `card_last4` VARCHAR(4) DEFAULT '',
+    `paid_at` DATETIME DEFAULT NULL,
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;";
+
+// 17. Create udemy_corp_video_access table
+$sql_corp_video = "CREATE TABLE IF NOT EXISTS `udemy_corp_video_access` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `user_id` INT NOT NULL,
+    `course_id` INT NOT NULL,
+    `payment_id` INT DEFAULT NULL,
+    `granted_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    `expires_at` DATE DEFAULT NULL,
+    UNIQUE KEY `user_course` (`user_id`, `course_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;";
+
+// 18. Create udemy_corp_online_classes table
+$sql_corp_classes = "CREATE TABLE IF NOT EXISTS `udemy_corp_online_classes` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `user_id` INT NOT NULL,
+    `title` VARCHAR(255) NOT NULL,
+    `skills_required` VARCHAR(255) DEFAULT '',
+    `participants` INT DEFAULT 10,
+    `preferred_date` DATE DEFAULT NULL,
+    `preferred_time` TIME DEFAULT NULL,
+    `duration_hours` INT DEFAULT 2,
+    `assigned_trainer_id` INT DEFAULT NULL,
+    `trainer_assigned_at` DATETIME DEFAULT NULL,
+    `payment_id` INT DEFAULT NULL,
+    `payment_status` ENUM('unpaid','paid') DEFAULT 'unpaid',
+    `amount` DECIMAL(10,2) DEFAULT 0,
+    `zoom_meeting_id` VARCHAR(50) DEFAULT '',
+    `zoom_passcode` VARCHAR(20) DEFAULT '',
+    `zoom_link` VARCHAR(255) DEFAULT '',
+    `class_status` ENUM('pending','trainer_assigned','payment_pending','scheduled','in_progress','completed','cancelled') DEFAULT 'pending',
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;";
+
+// 19. Create udemy_auto_actions_log table
+$sql_auto_log = "CREATE TABLE IF NOT EXISTS `udemy_auto_actions_log` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `action_type` VARCHAR(100) NOT NULL,
+    `target_table` VARCHAR(100) DEFAULT '',
+    `target_id` INT DEFAULT NULL,
+    `description` TEXT NOT NULL,
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;";
+
 // Run DDL queries
 $tables_created = false;
 if (
@@ -89,7 +274,20 @@ if (
     runQuery($conn, $sql_courses, "Table 'udemy_courses' created or verified.") &&
     runQuery($conn, $sql_sections, "Table 'udemy_sections' created or verified.") &&
     runQuery($conn, $sql_lectures, "Table 'udemy_lectures' created or verified.") &&
-    runQuery($conn, $sql_enrollments, "Table 'udemy_enrollments' created or verified.")
+    runQuery($conn, $sql_enrollments, "Table 'udemy_enrollments' created or verified.") &&
+    runQuery($conn, $sql_trainer_profiles, "Table 'udemy_trainer_profiles' created or verified.") &&
+    runQuery($conn, $sql_training_opps, "Table 'udemy_training_opportunities' created or verified.") &&
+    runQuery($conn, $sql_trainer_apps, "Table 'udemy_trainer_applications' created or verified.") &&
+    runQuery($conn, $sql_training_sess, "Table 'udemy_training_sessions' created or verified.") &&
+    runQuery($conn, $sql_attendance, "Table 'udemy_attendance' created or verified.") &&
+    runQuery($conn, $sql_assessments, "Table 'udemy_assessments' created or verified.") &&
+    runQuery($conn, $sql_submissions, "Table 'udemy_student_submissions' created or verified.") &&
+    runQuery($conn, $sql_feedback, "Table 'udemy_trainer_feedback' created or verified.") &&
+    runQuery($conn, $sql_corp_profiles, "Table 'udemy_corporate_profiles' created or verified.") &&
+    runQuery($conn, $sql_payments, "Table 'udemy_payments' created or verified.") &&
+    runQuery($conn, $sql_corp_video, "Table 'udemy_corp_video_access' created or verified.") &&
+    runQuery($conn, $sql_corp_classes, "Table 'udemy_corp_online_classes' created or verified.") &&
+    runQuery($conn, $sql_auto_log, "Table 'udemy_auto_actions_log' created or verified.")
 ) {
     $tables_created = true;
 }
@@ -110,15 +308,17 @@ if ($tables_created && !$error) {
         runQuery($conn, $insert_cats, "Default categories successfully seeded.");
     }
 
-    // Seed a default instructor/admin user if empty (password is 'admin123')
-    $check_user = mysqli_query($conn, "SELECT COUNT(*) as count FROM `udemy_users` WHERE `email` = 'instructor@udemy.com'");
+    // Seed default users if empty (password is 'admin123')
+    $check_user = mysqli_query($conn, "SELECT COUNT(*) as count FROM `udemy_users` WHERE `email` = 'admin@udemy.com'");
     $user_count = mysqli_fetch_assoc($check_user)['count'];
     if ($user_count == 0) {
         $hashed_pwd = password_hash('admin123', PASSWORD_BCRYPT);
-        $insert_instructor = "INSERT INTO `udemy_users` (`name`, `email`, `password`, `role`) VALUES
+        $insert_users = "INSERT INTO `udemy_users` (`name`, `email`, `password`, `role`) VALUES
+        ('Admin Chief', 'admin@udemy.com', '$hashed_pwd', 'admin'),
         ('Dr. Sarah Jenkins', 'instructor@udemy.com', '$hashed_pwd', 'instructor'),
-        ('John Doe', 'student@udemy.com', '$hashed_pwd', 'student');";
-        runQuery($conn, $insert_instructor, "Sample instructor and student accounts created.");
+        ('John Doe', 'student@udemy.com', '$hashed_pwd', 'student'),
+        ('TechCorp HR', 'corporate@udemy.com', '$hashed_pwd', 'corporate');";
+        runQuery($conn, $insert_users, "Sample admin, instructor and student accounts created.");
     }
 
     // Seed Courses if empty
@@ -214,6 +414,21 @@ if ($tables_created && !$error) {
         } else {
             $error = "Error inserting courses: " . mysqli_error($conn);
         }
+    }
+
+    // 4. Seed Corporate Opportunities if empty
+    $check_opps = mysqli_query($conn, "SELECT COUNT(*) as count FROM `udemy_training_opportunities`");
+    $opps_count = mysqli_fetch_assoc($check_opps)['count'];
+    if ($opps_count == 0) {
+        $insert_opps = "INSERT INTO `udemy_training_opportunities` (`company_name`, `title`, `duration`, `mode`, `trainees`, `budget`, `deadline`, `tags`, `urgent`) VALUES
+        ('Infosys Ltd.', 'Full-Stack Development Bootcamp', '5 Days', 'Physical', 25, '₹80,000', '2026-06-30', 'React,Node.js,MongoDB', 1),
+        ('TCS Technologies', 'AI & Machine Learning Workshop', '3 Days', 'Live Online', 40, '₹60,000', '2026-07-05', 'Python,TensorFlow,ML', 0),
+        ('Wipro', 'Cloud Computing Fundamentals', '2 Days', 'On-Demand', 60, '₹45,000', '2026-07-10', 'AWS,Azure,DevOps', 0),
+        ('HCL Group', 'Cybersecurity Awareness Training', '1 Day', 'Physical', 50, '₹35,000', '2026-06-28', 'Security,CompTIA,CEH', 1),
+        ('Accenture', 'Leadership & Communication Skills', '4 Days', 'Live Online', 30, '₹55,000', '2026-07-15', 'Soft Skills,Leadership', 0),
+        ('Cognizant', 'Agile & Scrum Masterclass', '2 Days', 'Physical', 20, '₹40,000', '2026-07-08', 'Agile,Scrum,PMP', 0);";
+        
+        runQuery($conn, $insert_opps, "Mock training opportunities successfully seeded.");
     }
 }
 ?>

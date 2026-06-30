@@ -55,6 +55,15 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                 $hashed_password = password_hash($password, PASSWORD_BCRYPT);
                 $insert = "INSERT INTO `udemy_users` (`name`, `email`, `password`, `role`) VALUES ('$name', '$email', '$hashed_password', '$role')";
                 if (mysqli_query($conn, $insert)) {
+                    if ($role === 'corporate') {
+                        $new_id = mysqli_insert_id($conn);
+                        $_SESSION['user_id'] = $new_id;
+                        $_SESSION['user_name'] = $name;
+                        $_SESSION['user_email'] = $email;
+                        $_SESSION['user_role'] = 'corporate';
+                        header("Location: udemy_corp_profile.php");
+                        exit();
+                    }
                     $success = "Registration successful! You can now log in.";
                     $tab = 'login';
                 } else {
@@ -170,7 +179,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             </div>
             <div>
                 <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Role Type</label>
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-3 gap-3">
                     <label class="cursor-pointer">
                         <input type="radio" name="role" value="student" checked class="peer sr-only">
                         <div class="border border-slate-800 bg-slate-950/40 peer-checked:border-violet-500 peer-checked:bg-violet-500/10 rounded-xl p-3 text-center transition-all duration-200">
@@ -183,6 +192,13 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                         <div class="border border-slate-800 bg-slate-950/40 peer-checked:border-violet-500 peer-checked:bg-violet-500/10 rounded-xl p-3 text-center transition-all duration-200">
                             <span class="block text-xs font-bold text-slate-200">Instructor</span>
                             <span class="text-[10px] text-slate-400">Join to teach</span>
+                        </div>
+                    </label>
+                    <label class="cursor-pointer">
+                        <input type="radio" name="role" value="corporate" class="peer sr-only">
+                        <div class="border border-slate-800 bg-slate-950/40 peer-checked:border-emerald-500 peer-checked:bg-emerald-500/10 rounded-xl p-3 text-center transition-all duration-200">
+                            <span class="block text-xs font-bold text-slate-200">Corporate</span>
+                            <span class="text-[10px] text-slate-400">Train teams</span>
                         </div>
                     </label>
                 </div>

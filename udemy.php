@@ -155,14 +155,98 @@ if ($selected_cat > 0) {
 </head>
 <body class="bg-[#0b0f19] text-slate-100 min-h-screen flex flex-col hero-gradient">
 
+<?php if (isset($_SESSION['user_role']) && $_SESSION['user_role'] === 'admin'): ?>
+<!-- ═══ ADMIN FLOATING BADGE (top-right corner, fixed) ═══ -->
+<style>
+@keyframes adminPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(251,146,60,.55), 0 8px 32px rgba(251,146,60,.35); }
+  60%       { box-shadow: 0 0 0 10px rgba(251,146,60,0),  0 8px 32px rgba(251,146,60,.35); }
+}
+@keyframes adminSpin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+.admin-fab {
+  position: fixed;
+  top: 14px;
+  right: 18px;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  text-decoration: none;
+  animation: adminPulse 2.4s ease-in-out infinite;
+}
+.admin-fab-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: linear-gradient(135deg,#f97316,#eab308);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  color: #fff;
+  transition: transform .2s, border-radius .2s;
+  border: 2px solid rgba(255,255,255,.18);
+}
+.admin-fab:hover .admin-fab-icon {
+  transform: rotate(20deg) scale(1.1);
+  border-radius: 50%;
+}
+.admin-fab-label {
+  max-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  transition: max-width .3s ease, padding .3s ease, opacity .3s ease;
+  opacity: 0;
+  background: linear-gradient(135deg,#f97316,#eab308);
+  color: #fff;
+  font-size: .75rem;
+  font-weight: 800;
+  letter-spacing: .5px;
+  border-radius: 0 12px 12px 0;
+  padding: 0;
+  line-height: 44px;
+}
+.admin-fab:hover .admin-fab-label {
+  max-width: 110px;
+  padding: 0 14px 0 6px;
+  opacity: 1;
+}
+.admin-fab-dot {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #22c55e;
+  border: 2px solid #0b0f19;
+  animation: adminPulse 1.8s ease-in-out infinite;
+}
+
+</style>
+<a href="udemy_admin.php" class="admin-fab" title="Admin Command Center">
+  <div class="admin-fab-icon" style="position:relative">
+    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 2L3 7v5c0 5.25 3.75 10.15 9 11.25C17.25 22.15 21 17.25 21 12V7L12 2z"/>
+      <path d="M9 12l2 2 4-4"/>
+    </svg>
+    <span class="admin-fab-dot"></span>
+  </div>
+  <span class="admin-fab-label">Admin Panel</span>
+</a>
+<?php endif; ?>
+
     <!-- Header Navbar -->
     <header class="bg-[#0f172a]/80 backdrop-blur-xl border-b border-slate-800/80 sticky top-0 z-50 transition-all duration-300">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
             
             <!-- Logo -->
             <a href="udemy.php" class="flex items-center gap-2 text-2xl font-bold tracking-tight text-white shrink-0">
-                <span class="w-10 h-10 bg-gradient-to-tr from-violet-600 to-fuchsia-600 rounded-xl flex items-center justify-center font-bold text-lg shadow-lg shadow-violet-500/20">U</span>
-                <span>udemy</span>
+                <span class="w-10 h-10 bg-gradient-to-tr from-violet-600 to-fuchsia-600 rounded-xl flex items-center justify-center font-bold text-lg shadow-lg shadow-violet-500/20">SV</span>
+                <span>Skill Verse</span>
             </a>
 
             <!-- Search Bar in Header (Visible on Desktop) -->
@@ -235,11 +319,23 @@ if ($selected_cat > 0) {
                         
                         <!-- Portal links based on role -->
                         <?php if ($_SESSION['user_role'] === 'instructor' || $_SESSION['user_role'] === 'admin'): ?>
-                            <a href="udemy_instructor.php" class="text-[10px] bg-violet-600 hover:bg-violet-500 text-white font-bold py-1 px-2.5 rounded-lg transition" title="Go to Instructor Dashboard">Teach</a>
+                          
                         <?php endif; ?>
+                        
+                        <?php /* Admin button moved to fixed corner badge below */ ?>
                         
                         <?php if ($_SESSION['user_role'] === 'student'): ?>
                             <a href="udemy_student.php" class="text-[10px] bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-1 px-2.5 rounded-lg transition" title="Go to Student Dashboard">My Learning</a>
+                        <?php endif; ?>
+
+                        <?php if ($_SESSION['user_role'] === 'instructor'): ?>
+                            <a href="udemy_trainer.php" class="text-[10px] bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-1 px-2.5 rounded-lg transition" title="Go to Traniner Dashboard">Teach</a>
+                        <?php endif; ?>
+                        
+                        
+
+                        <?php if ($_SESSION['user_role'] === 'corporate'): ?>
+                            <a href="udemy_corporate.php" class="text-[10px] bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-1 px-2.5 rounded-lg transition" title="Go to corporate Dashboard">Dashboard</a>
                         <?php endif; ?>
                         
                         <a href="udemy_auth.php?action=logout" class="text-slate-450 hover:text-red-400 p-0.5 transition" title="Sign Out">
@@ -380,6 +476,11 @@ if ($selected_cat > 0) {
             <a href="udemy_trainer_landing.php" class="text-violet-400 hover:text-white flex items-center gap-1.5 py-1 font-bold transition">
                 <i data-lucide="graduation-cap" class="w-4 h-4"></i>
                 Teach on Udemy
+            </a>
+            <!-- 6. Corporate-->
+            <a href="udemy_corp.php" class="text-violet-400 hover:text-white flex items-center gap-1.5 py-1 font-bold transition">
+                <i data-lucide="graduation-cap" class="w-4 h-4"></i>
+                Corporate
             </a>
 
         </div>
@@ -850,7 +951,7 @@ if ($selected_cat > 0) {
             <div class="absolute -right-20 -bottom-20 w-80 h-80 bg-violet-500/5 rounded-full blur-[80px] pointer-events-none"></div>
 
             <div class="space-y-4 text-left max-w-xl">
-                <h2 class="text-2xl font-bold text-white">Become an Instructor</h2>
+                <h2 class="text-2xl font-bold text-white">College Faculty Become an Instructor</h2>
                 <p class="text-slate-400 text-sm leading-relaxed">
                     Instructors from around the world teach millions of learners on our platform. We provide the player toolsets, study dashboards, and curriculum structures to help you upload and monetize your expert knowledge.
                 </p>
@@ -861,7 +962,7 @@ if ($selected_cat > 0) {
             </div>
 
             <div class="shrink-0">
-                <a href="udemy_auth.php?tab=register" class="inline-flex items-center justify-center bg-violet-600 hover:bg-violet-500 text-white font-bold py-3.5 px-6 rounded-xl text-xs transition duration-200 shadow-lg shadow-violet-500/10">
+                <a href="udemy_college_trainer_landing.php" class="inline-flex items-center justify-center bg-violet-600 hover:bg-violet-500 text-white font-bold py-3.5 px-6 rounded-xl text-xs transition duration-200 shadow-lg shadow-violet-500/10">
                     <i data-lucide="user-plus" class="w-4 h-4 mr-2"></i> Start Teaching Today
                 </a>
             </div>
@@ -869,58 +970,281 @@ if ($selected_cat > 0) {
 
     </main>
 
-    <!-- Footer -->
-    <footer class="bg-slate-955 border-t border-slate-900 py-10 mt-16 text-xs text-slate-500">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-            <!-- Grid Layout -->
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
-                <!-- Branding -->
-                <div class="space-y-4 text-left">
-                    <a href="udemy.php" class="flex items-center gap-2 text-xl font-bold tracking-tight text-white shrink-0">
-                        <span class="w-8 h-8 bg-gradient-to-tr from-violet-600 to-fuchsia-600 rounded-lg flex items-center justify-center font-bold text-sm shadow-md">U</span>
-                        <span>udemy</span>
-                    </a>
-                    <p class="text-[11px] text-slate-450 leading-relaxed">
-                        A beautiful online study platform designed for digital learning environments. Build skills, track progress, and learn from premium courses.
-                    </p>
+        <footer class="footer">
+            <style>
+                /* ==========================================
+   FOOTER CSS
+========================================== */
+
+/* Footer Background */
+.footer{
+    background:#1f2033;
+    color:#fff;
+    padding:50px 60px;
+    font-family:'Segoe UI', Arial, sans-serif;
+}
+
+/* Container */
+.footer-container{
+    width:100%;
+    max-width:1600px;
+    margin:auto;
+}
+
+/* Grid */
+.footer-grid{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:70px;
+    margin-bottom:45px;
+}
+
+/* Heading (same style as reference) */
+.footer-column h3{
+    font-size:18px;
+    font-weight:700;
+    color:#ffffff;
+    margin-bottom:18px;
+}
+
+/* Links */
+.footer-column a{
+    display:block;
+    color:#f1f1f1;
+    text-decoration:none;
+    font-size:15px;
+    font-weight:400;
+    line-height:2;
+    transition:0.3s;
+}
+
+.footer-column a:hover{
+    color:#c0b3ff;
+}
+
+/* Divider */
+.footer hr{
+    border:none;
+    border-top:1px solid #3d3f58;
+    margin:35px 0;
+}
+
+/* Bottom */
+.footer-bottom{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    flex-wrap:wrap;
+}
+
+.logo h2{
+    font-size:28px;
+    font-weight:700;
+    color:#a435f0;
+}
+
+.footer-bottom p{
+    font-size:14px;
+    color:#d4d4d4;
+}
+
+/* Social Icons */
+.social-icons a{
+    width:40px;
+    height:40px;
+    border:1px solid #666;
+    border-radius:50%;
+    display:inline-flex;
+    justify-content:center;
+    align-items:center;
+    color:#fff;
+    margin-left:10px;
+    transition:.3s;
+}
+
+.social-icons a:hover{
+    background:#a435f0;
+    border-color:#a435f0;
+}
+
+/* Responsive */
+@media(max-width:992px){
+
+.footer-grid{
+grid-template-columns:repeat(2,1fr);
+gap:40px;
+}
+
+}
+
+@media(max-width:768px){
+
+.footer-grid{
+grid-template-columns:1fr;
+}
+
+.footer-bottom{
+flex-direction:column;
+text-align:center;
+gap:20px;
+}
+
+}
+</style>
+
+        <div class="footer-container">
+
+            <!-- First Row -->
+
+            <div class="footer-grid">
+
+                <div class="footer-column">
+                    <h3>In-demand Careers</h3>
+                    <a href="#">Data Scientist</a>
+                    <a href="#">Full Stack Developer</a>
+                    <a href="#">Cloud Engineer</a>
+                    <a href="#">Project Manager</a>
+                    <a href="#">Game Developer</a>
+                    <a href="#">View All Careers</a>
                 </div>
 
-                <!-- Column 2 -->
-                <div class="flex flex-col gap-2.5 text-left">
-                    <h4 class="font-bold text-slate-350 uppercase tracking-wider text-[10px]">Portal Directories</h4>
-                    <a href="udemy.php" class="hover:text-slate-300 transition">Browse Bootcamps</a>
-                    <a href="udemy_auth.php" class="hover:text-slate-300 transition">Member Log In</a>
-                    <a href="udemy_auth.php?tab=register" class="hover:text-slate-300 transition">Syllabus Enrollment</a>
+                <div class="footer-column">
+                    <h3>Web Development</h3>
+                    <a href="#">HTML</a>
+                    <a href="#">CSS</a>
+                    <a href="#">JavaScript</a>
+                    <a href="#">React JS</a>
+                    <a href="#">PHP & MySQL</a>
                 </div>
 
-                <!-- Column 3 -->
-                <div class="flex flex-col gap-2.5 text-left">
-                    <h4 class="font-bold text-slate-350 uppercase tracking-wider text-[10px]">Instructor Portal</h4>
-                    <a href="udemy_instructor.php" class="hover:text-slate-300 transition">Instructor Dashboard</a>
-                    <a href="udemy_auth.php?tab=register" class="hover:text-slate-300 transition">Publish Study Material</a>
-                    <a href="udemy.php" class="hover:text-slate-300 transition">Vetted Curriculum Outline</a>
+                <div class="footer-column">
+                    <h3>IT Certifications</h3>
+                    <a href="#">AWS</a>
+                    <a href="#">Azure</a>
+                    <a href="#">Google Cloud</a>
+                    <a href="#">Cyber Security</a>
+                    <a href="#">Linux</a>
                 </div>
 
-                <!-- Column 4 -->
-                <div class="flex flex-col gap-2.5 text-left">
-                    <h4 class="font-bold text-slate-350 uppercase tracking-wider text-[10px]">Database Helpers</h4>
-                    <a href="udemy_setup_db.php" class="text-violet-400 hover:text-violet-300 transition flex items-center gap-1.5">
-                        <i data-lucide="database" class="w-3.5 h-3.5"></i> Reload Setup/Seed
-                    </a>
-                    <span class="text-[10px] text-slate-600 leading-tight">Use the link above to reinstall default tables and seed custom categories if your database is reset.</span>
+                <div class="footer-column">
+                    <h3>Leadership</h3>
+                    <a href="#">Leadership Skills</a>
+                    <a href="#">Management</a>
+                    <a href="#">Project Management</a>
+                    <a href="#">Productivity</a>
+                    <a href="#">Communication</a>
                 </div>
+
             </div>
 
-            <!-- Copyright Row -->
-            <div class="pt-8 border-t border-slate-900 text-center flex flex-col sm:flex-row items-center justify-between gap-4">
-                <p>© 2026 Udemy Clone Platform, Inc. All rights reserved.</p>
-                <div class="flex items-center gap-4">
-                    <a href="#" class="hover:text-slate-300 transition">Terms of Service</a>
-                    <a href="#" class="hover:text-slate-300 transition">Privacy Policy</a>
-                    <a href="#" class="hover:text-slate-300 transition">Accessibility Statement</a>
+            <hr>
+
+            <!-- Second Row -->
+
+            <div class="footer-grid">
+
+                <div class="footer-column">
+                    <h3>Certifications</h3>
+                    <a href="#">Cyber Security</a>
+                    <a href="#">Cloud</a>
+                    <a href="#">Data Analytics</a>
+                    <a href="#">HR Management</a>
+                    <a href="#">View All</a>
                 </div>
+
+                <div class="footer-column">
+                    <h3>Data Science</h3>
+                    <a href="#">Python</a>
+                    <a href="#">Machine Learning</a>
+                    <a href="#">Deep Learning</a>
+                    <a href="#">AI</a>
+                    <a href="#">ChatGPT</a>
+                </div>
+
+                <div class="footer-column">
+                    <h3>Communication</h3>
+                    <a href="#">Presentation Skills</a>
+                    <a href="#">Public Speaking</a>
+                    <a href="#">Writing</a>
+                    <a href="#">PowerPoint</a>
+                    <a href="#">English</a>
+                </div>
+
+                <div class="footer-column">
+                    <h3>Business Analytics</h3>
+                    <a href="#">Excel</a>
+                    <a href="#">SQL</a>
+                    <a href="#">Power BI</a>
+                    <a href="#">Tableau</a>
+                    <a href="#">Business Analysis</a>
+                </div>
+
             </div>
+
+            <hr>
+
+            <!-- Third Row -->
+
+            <div class="footer-grid">
+
+                <div class="footer-column">
+                    <h3>About</h3>
+                    <a href="#">About Us</a>
+                    <a href="#">Careers</a>
+                    <a href="#">Contact Us</a>
+                    <a href="#">Blog</a>
+                    <a href="#">Investors</a>
+                </div>
+
+                <div class="footer-column">
+                    <h3>Discover</h3>
+                    <a href="#">Get the App</a>
+                    <a href="#">Become a Trainer</a>
+                    <a href="#">Plans & Pricing</a>
+                    <a href="#">Affiliate</a>
+                    <a href="#">Help Center</a>
+                </div>
+
+                <div class="footer-column">
+                    <h3>For Business</h3>
+                    <a href="#">Corporate Training</a>
+                    <a href="#">College Portal</a>
+                    <a href="#">Employee Learning</a>
+                </div>
+
+                <div class="footer-column">
+                    <h3>Legal</h3>
+                    <a href="#">Privacy Policy</a>
+                    <a href="#">Terms & Conditions</a>
+                    <a href="#">Accessibility</a>
+                    <a href="#">Sitemap</a>
+                </div>
+
+            </div>
+
+            <hr>
+
+            <!-- Bottom -->
+
+            <div class="footer-bottom">
+
+                <div class="logo">
+                    <h2>SkillHub</h2>
+                </div>
+
+                <p>© 2026 SkillHub. All Rights Reserved.</p>
+
+                <div class="social-icons">
+                    <a href="#"><i class="fab fa-facebook-f"></i></a>
+                    <a href="#"><i class="fab fa-instagram"></i></a>
+                    <a href="#"><i class="fab fa-linkedin-in"></i></a>
+                    <a href="#"><i class="fab fa-youtube"></i></a>
+                </div>
+
+            </div>
+
         </div>
+
     </footer>
 
     <!-- Interactive Client Scripts -->
