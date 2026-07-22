@@ -125,6 +125,23 @@ foreach ($opp_cols as $col => $ddl) {
 // This engine runs automatically on page load to eliminate manual admin labor,
 // responding automatically to user actions (student, corporate, trainer, faculty).
 
+//trainer verify or pending or reject
+
+if(isset($_POST['action']) && $_POST['action']=="change_trainer_status"){
+
+    $trainer_id = (int)$_POST['trainer_id'];
+    $status = (int)$_POST['status'];
+
+    mysqli_query($conn,"
+        UPDATE udemy_trainer_profiles
+        SET is_verified='$status'
+        WHERE id='$trainer_id'
+    ");
+
+    header("Location: udemy_admin.php#trainers");
+    exit();
+}
+
 // 1. Auto-approve pending Trainers & Faculty profiles
 $pending_t_q = mysqli_query($conn, "SELECT tp.id, tp.user_id, u.name FROM udemy_trainer_profiles tp JOIN udemy_users u ON u.id=tp.user_id WHERE tp.is_verified=0");
 if ($pending_t_q && mysqli_num_rows($pending_t_q) > 0) {
@@ -351,17 +368,103 @@ $q = mysqli_query($conn, "SELECT tp.*, u.name, u.email FROM udemy_trainer_profil
 $all_trainers = [];
 while ($r = mysqli_fetch_assoc($q)) $all_trainers[] = $r;
 
-$q = mysqli_query($conn, "SELECT * FROM udemy_users WHERE role='student' ORDER BY id DESC");
+$q = mysqli_query($conn, "SELECT u.id AS user_id,
+    u.name,
+    u.email,
+    u.created_at,
+    u.status,
+
+    t.id AS training_id,
+    t.skills_required,
+    t.mode,
+    t.assigned_trainer_id
+
+FROM udemy_users u
+
+LEFT JOIN udemy_student_training t
+ON u.id = t.user_id
+
+WHERE u.role='student'
+
+ORDER BY u.id DESC
+");
+
 $all_students = [];
-while ($r = mysqli_fetch_assoc($q)) $all_students[] = $r;
 
-$q = mysqli_query($conn, "SELECT * FROM udemy_training_opportunities ORDER BY created_at DESC");
+while($r = mysqli_fetch_assoc($q)){
+    $all_students[] = $r;
+}
+
+$q = mysqli_query($conn, "
+SELECT
+    c.user_id,
+    c.email,
+    c.company_name,
+    c.industry,
+    c.company_size,
+    c.contact_person,
+    c.phone,
+    c.website,
+    c.address,
+
+    u.id AS class_id,
+    u.title,
+    u.duration_hours,
+    u.assigned_trainer_id,
+    u.amount,
+    u.preferred_date,
+    u.class_status
+
+FROM udemy_corp_online_classes u
+INNER JOIN udemy_corporate_profiles c
+ON u.user_id = c.user_id
+
+ORDER BY u.id DESC
+");
+
 $all_corp = [];
-while ($r = mysqli_fetch_assoc($q)) $all_corp[] = $r;
 
-$q = mysqli_query($conn, "SELECT c.*, u.name as instructor_name, cat.name as category FROM udemy_courses c LEFT JOIN udemy_users u ON u.id=c.instructor_id LEFT JOIN udemy_categories cat ON cat.id=c.category_id ORDER BY c.created_at DESC");
+while($r = mysqli_fetch_assoc($q)){
+    $all_corp[] = $r;
+}
+$q = mysqli_query($conn, "
+SELECT
+    c.id,
+    c.title,
+    c.subtitle,
+    c.description,
+    v.video_file,
+    v.section_name,
+    v.lesson_title,
+    c.level,
+    c.price,
+    c.rating,
+    v.duration,
+    v.sort_order,
+    c.created_at,
+    c.status,
+    u.name AS instructor_name,
+    cat.name AS category_name
+
+FROM udemy_courses c
+
+LEFT JOIN udemy_course_videos v
+    ON c.id = v.course_id
+
+LEFT JOIN udemy_users u
+    ON c.instructor_id = u.id
+
+LEFT JOIN udemy_categories cat
+    ON c.category_id = cat.id
+
+ORDER BY c.created_at DESC;
+");
+
 $all_courses = [];
-while ($r = mysqli_fetch_assoc($q)) $all_courses[] = $r;
+
+while($r = mysqli_fetch_assoc($q)){
+    $all_courses[] = $r;
+}
 
 $q = mysqli_query($conn, "SELECT ts.*, u.name as trainer_name FROM udemy_training_sessions ts LEFT JOIN udemy_users u ON u.id=ts.trainer_id ORDER BY ts.session_date DESC");
 $all_sessions = [];
@@ -533,6 +636,135 @@ tr:hover td{background:rgba(108,99,255,.03)}
 .mp-ph{background:rgba(0,198,255,.1);color:#00c6ff}
 .mp-od{background:rgba(247,151,30,.1);color:#f7971e}
 
+/*STATUS HEADER */
+.status-select{
+    width:120px;
+    padding:6px 10px;
+    border-radius:8px;
+    background:#1f2937;
+    color:#fff;
+    border:1px solid #444;
+    cursor:pointer;
+}
+
+.status-select:hover{
+    border-color:#6366f1;
+}
+
+.status-select:focus{
+    outline:none;
+}
+
+.btn-add-trainer{
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 22px;
+    background: linear-gradient(135deg,#4f46e5,#7c3aed);
+    color: #fff;
+    text-decoration: none;
+    font-size: 15px;
+    font-weight: 600;
+    border-radius: 12px;
+    box-shadow: 0 8px 20px rgba(79,70,229,0.25);
+    transition: all .35s ease;
+    position: relative;
+    overflow: hidden;
+}
+
+.btn-add-trainer i{
+    font-size: 18px;
+    transition: transform .35s ease;
+}
+
+.btn-add-trainer::before{
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: rgba(255,255,255,0.18);
+    transform: skewX(-25deg);
+    transition: .5s;
+}
+
+.btn-add-trainer:hover::before{
+    left: 120%;
+}
+
+.btn-add-trainer:hover{
+    transform: translateY(-3px);
+    box-shadow: 0 12px 25px rgba(79,70,229,0.35);
+    background: linear-gradient(135deg,#4338ca,#6d28d9);
+}
+
+.btn-add-trainer:hover i{
+    transform: rotate(-10deg) scale(1.15);
+}
+
+.btn-add-trainer:active{
+    transform: scale(.96);
+}
+/*edit & delete trainer */
+
+.glass{
+    width:42px;
+    height:42px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    border-radius:12px;
+    background:rgba(255,255,255,.08);
+    border:1px solid rgba(255,255,255,.15);
+    color:white;
+    text-decoration:none;
+    transition:.3s;
+}
+
+.glass:hover{
+    transform:scale(1.1);
+}
+
+.edit:hover{
+    background:#2563eb;
+}
+
+.delete:hover{
+    background:#dc2626;
+}
+/*edit delete student*/
+.action-icon{
+    width:38px;
+    height:38px;
+    border-radius:10px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    text-decoration:none;
+    transition:.3s;
+    color:#fff;
+    font-size:15px;
+}
+
+.action-icon.edit{
+    background:#2563eb;
+}
+
+.action-icon.edit:hover{
+    background:#1d4ed8;
+    transform:translateY(-2px);
+}
+
+.action-icon.delete{
+    background:#dc2626;
+}
+
+.action-icon.delete:hover{
+    background:#b91c1c;
+    transform:translateY(-2px);
+}
+
 /* SEARCH */
 .srch{position:relative}
 .srch input{background:var(--surface);border:1px solid var(--border);color:var(--text);padding:7px 12px 7px 34px;border-radius:30px;font-size:.8rem;font-family:inherit;min-width:200px}
@@ -548,7 +780,7 @@ tr:hover td{background:rgba(108,99,255,.03)}
 <nav class="admin-nav">
   <a href="udemy_admin.php" class="nav-brand">
     <div class="nav-logo"><i class="fas fa-shield-halved"></i></div>
-    <div class="nav-brand-text"><span>Udemy</span><small>Admin Center</small></div>
+    <div class="nav-brand-text"><span>Skill Verse</span><small>Admin Center</small></div>
   </a>
   <div class="nav-links">
     <a href="udemy.php">Platform</a>
@@ -674,8 +906,22 @@ tr:hover td{background:rgba(108,99,255,.03)}
   <div class="dc">
     <div class="dc-head">
       <div><h3>All Trainer Applications</h3><p><?=count($all_trainers)?> records</p></div>
-      <div class="srch"><i class="fas fa-search"></i><input type="text" id="tsearch" placeholder="Search trainer..." onkeyup="filterTable('tsearch','ttable')"/></div>
+        <div style="display:flex;gap:12px;align-items:center;">
+
+        <a href="udemy_trainer_register.php" class="btn-add-trainer">
+            <i class="fa-solid fa-user-plus"></i> Add Trainer
+        </a>
+
+        <div class="srch">
+            <i class="fas fa-search"></i>
+            <input type="text" id="tsearch"
+                   placeholder="Search trainer..."
+                   onkeyup="filterTable('tsearch','ttable')">
+        </div>
+
     </div>
+        </div>
+
     <div class="tw">
       <table id="ttable">
         <thead><tr><th>#</th><th>Name</th><th>Email</th><th>College</th><th>Dept.</th><th>Exp.</th><th>Skills</th><th>Status</th><th>Actions</th></tr></thead>
@@ -687,23 +933,60 @@ tr:hover td{background:rgba(108,99,255,.03)}
         ?>
           <tr>
             <td><?=$i+1?></td>
-            <td><strong><?=htmlspecialchars($t['name']??'—')?></strong></td>
-            <td style="font-size:.78rem"><?=htmlspecialchars($t['email']??'—')?></td>
+            <td><strong><?=htmlspecialchars($t['name'])?></strong></td>
+            <td style="font-size:.78rem"><?=htmlspecialchars($t['email'])?></td>
             <td><?=htmlspecialchars($t['college_name'])?></td>
             <td><?=htmlspecialchars($t['department'])?></td>
             <td><?=$t['experience_years']?> yrs</td>
-            <td style="max-width:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="<?=htmlspecialchars($t['skills'])?>"><?=htmlspecialchars(substr($t['skills'],0,40)).(strlen($t['skills'])>40?'…':'')?></td>
-            <td><?=$sb?></td>
+            <td style="max-width:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="<?=htmlspecialchars($t['skills'])?>"><?=htmlspecialchars(substr($t['skills'],0,40)).(strlen($t['skills'])>40?'â€¦':'')?></td>
+          
+          
             <td>
-              <div style="display:flex;gap:5px">
-                <?php if((int)$t['is_verified']!==1): ?>
-                <form method="POST" style="display:inline"><input type="hidden" name="action" value="approve_trainer"/><input type="hidden" name="trainer_id" value="<?=$t['id']?>"/><button class="btn btn-success btn-sm"><i class="fas fa-check"></i> Approve</button></form>
-                <?php endif; ?>
-                <?php if((int)$t['is_verified']!==2): ?>
-                <form method="POST" style="display:inline"><input type="hidden" name="action" value="reject_trainer"/><input type="hidden" name="trainer_id" value="<?=$t['id']?>"/><button class="btn btn-danger btn-sm"><i class="fas fa-times"></i> Reject</button></form>
-                <?php endif; ?>
-              </div>
-            </td>
+
+     <form method="POST">
+
+    <input type="hidden" name="action" value="change_trainer_status">
+
+    <input type="hidden" name="trainer_id" value="<?=$t['id']?>">
+
+    <select name="status"
+            onchange="this.form.submit()"
+            class="status-select">
+
+        <option value="0" <?=$t['is_verified']==0?'selected':'';?>>
+            Pending
+        </option>
+
+        <option value="1" <?=$t['is_verified']==1?'selected':'';?>>
+            Verified
+        </option>
+
+        <option value="2" <?=$t['is_verified']==2?'selected':'';?>>
+            Rejected
+        </option>
+
+    </select>
+
+    </form>
+
+</td>
+<td>
+<div class="action-buttons">
+<!-- Edit -->
+        <a href="trainer_edit.php?id=<?=$t['id']?>"class="action-icon edit">
+            <i class="fas fa-pen"></i>
+        </a>
+
+        <!-- Delete -->
+        <a href="trainer_delete.php?id=<?=$t['id']?>"
+           onclick="return confirm('Delete this student?')"
+           class="action-icon delete">
+            <i class="fas fa-trash"></i>
+        </a>
+
+
+</div>
+</td>
           </tr>
         <?php endforeach; endif; ?>
         </tbody>
@@ -718,11 +1001,17 @@ tr:hover td{background:rgba(108,99,255,.03)}
   <div class="dc">
     <div class="dc-head">
       <div><h3>All Students</h3><p><?=count($all_students)?> learners</p></div>
+       <div style="display:flex;gap:12px;align-items:center;">
+
+       <a href="udemy_add_student.php" class="btn-add-trainer">
+            <i class="fa-solid fa-user-plus"></i> Add Student
+        </a>
       <div class="srch"><i class="fas fa-search"></i><input type="text" id="ssearch" placeholder="Search student..." onkeyup="filterTable('ssearch','stable')"/></div>
     </div>
+        </div>
     <div class="tw">
       <table id="stable">
-        <thead><tr><th>#</th><th>Name</th><th>Email</th><th>Registered</th><th>Status</th><th>Actions</th></tr></thead>
+        <thead><tr><th>#</th><th>Name</th><th>Email</th><th>Registered</th><th>Skill Required</th><th>Mode</th><th>Assigned_trainer_id</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>
         <?php if(empty($all_students)): ?>
           <tr><td colspan="6" style="text-align:center;color:var(--muted);padding:28px">No students yet.</td></tr>
@@ -735,15 +1024,43 @@ tr:hover td{background:rgba(108,99,255,.03)}
             <td><strong><?=htmlspecialchars($s['name'])?></strong></td>
             <td><?=htmlspecialchars($s['email'])?></td>
             <td><?=date('M d, Y',strtotime($s['created_at']??'now'))?></td>
+            <td><?=htmlspecialchars($s['skills_required'])?></td>
+            <td><?=htmlspecialchars($s['mode'] ?? '-')?></td>
+
+<td><?=htmlspecialchars($s['assigned_trainer_id'] ?? '-')?></td>
+
             <td><?=$sb?></td>
-            <td>
-              <form method="POST" style="display:inline">
-                <input type="hidden" name="action" value="toggle_student"/>
-                <input type="hidden" name="student_id" value="<?=$s['id']?>"/>
-                <input type="hidden" name="cur_status" value="<?=$st?>"/>
-                <button class="btn btn-sm <?=$st==='active'?'btn-danger':'btn-success'?>"><i class="fas fa-<?=$st==='active'?'ban':'check'?>"></i> <?=$st==='active'?'Suspend':'Activate'?></button>
-              </form>
-            </td>
+           <td>
+    <div style="display:flex;align-items:center;gap:8px;">
+
+       <!-- Suspend / Activate -->
+        
+<form method="POST" style="margin:0;">
+    <input type="hidden" name="action" value="toggle_student">
+    <input type="hidden" name="student_id" value="<?=$s['training_id']?>">
+    <input type="hidden" name="cur_status" value="<?=$st?>">
+
+    <button class="btn btn-sm <?=$st=='active'?'btn-danger':'btn-success'?>">
+        <i class="fas fa-<?=$st=='active'?'ban':'check'?>"></i>
+        <?=$st=='active'?'Suspend':'Activate'?>
+    </button>
+</form>
+
+      
+<!-- Edit -->
+<a href="student_edit.php?id=<?=$s['training_id']?>" class="action-icon edit">
+    <i class="fas fa-pen"></i>
+</a>
+
+<!-- Delete -->
+<a href="student_delete.php?id=<?=$s['training_id']?>"
+   onclick="return confirm('Delete this student?')"
+   class="action-icon delete">
+    <i class="fas fa-trash"></i>
+</a>
+
+</div>
+</td>
           </tr>
         <?php endforeach; endif; ?>
         </tbody>
@@ -758,11 +1075,16 @@ tr:hover td{background:rgba(108,99,255,.03)}
   <div class="dc">
     <div class="dc-head">
       <div><h3>Training Opportunities</h3><p><?=count($all_corp)?> requests</p></div>
+      <div style="display:flex;gap:12px;align-items:center;">
+       <a href="add_corporate.php" class="btn-add-trainer">
+            <i class="fa-solid fa-user-plus"></i> Add Corporate
+        </a>
       <div class="srch"><i class="fas fa-search"></i><input type="text" id="csearch" placeholder="Search company..." onkeyup="filterTable('csearch','ctable')"/></div>
     </div>
+        </div>
     <div class="tw">
       <table id="ctable">
-        <thead><tr><th>#</th><th>Company</th><th>Program</th><th>Mode</th><th>Duration</th><th>Trainees</th><th>Budget</th><th>Deadline</th><th>Status</th></tr></thead>
+        <thead><tr><th>#</th><th>Company</th><th>Email</th><th>Industry</th><th>Company size</th><th>HR name</th><th>Phone</th><th>Address</th><th>Website</th><th>Program</th><th>Duration</th><th>Trainer Id</th><th>Budget</th><th>Deadline</th><th>Status</th><th>Action</th></tr></thead>
         <tbody>
         <?php if(empty($all_corp)): ?>
           <tr><td colspan="9" style="text-align:center;color:var(--muted);padding:28px">No corporate requests yet.</td></tr>
@@ -773,13 +1095,32 @@ tr:hover td{background:rgba(108,99,255,.03)}
           <tr>
             <td><?=$i+1?></td>
             <td><strong><?=htmlspecialchars($c['company_name'])?></strong></td>
+            <td><?=htmlspecialchars($c['email'])?></td>
+            <td><?=htmlspecialchars($c['industry'])?></td>
+            <td><?=htmlspecialchars($c['company_size'])?></td>
+           <td><?=htmlspecialchars($c['contact_person'])?></td>
+            <td><?=htmlspecialchars($c['phone'])?></td>
+            <td><?=htmlspecialchars($c['address'])?></td>
+            <td><?=htmlspecialchars($c['website'])?></td>
             <td><?=htmlspecialchars($c['title'])?></td>
-            <td><span class="bx <?=$mc?>"><?=htmlspecialchars($c['mode'])?></span></td>
-            <td><?=htmlspecialchars($c['duration'])?></td>
-            <td><?=$c['trainees']?></td>
-            <td><?=htmlspecialchars($c['budget'])?></td>
-            <td><?=date('M d, Y',strtotime($c['deadline']))?></td>
-            <td><span class="bx <?=$sc?>"><?=ucfirst($c['status'])?></span></td>
+            <td><?=htmlspecialchars($c['duration_hours'])?></td>
+            <td><?=$c['assigned_trainer_id']?></td>
+            <td><?=htmlspecialchars($c['amount'])?></td>
+            <td><?=date('M d, Y',strtotime($c['preferred_date']))?></td>
+            <td><span class="bx <?=$sc?>"><?=ucfirst($c['class_status'])?></span></td>
+            <!-- Edit -->
+             <td>
+<a href="corporate_edit.php?id=<?=$c['user_id']?>" class="action-icon edit">
+    <i class="fas fa-pen"></i>
+</a>
+
+<!-- Delete -->
+<a href="corporate_delete.php?id=<?=$c['user_id']?>"
+   onclick="return confirm('Delete this student?')"
+   class="action-icon delete">
+    <i class="fas fa-trash"></i>
+</a>
+        </td>
           </tr>
         <?php endforeach; endif; ?>
         </tbody>
@@ -794,36 +1135,103 @@ tr:hover td{background:rgba(108,99,255,.03)}
   <div class="dc">
     <div class="dc-head">
       <div><h3>All Courses</h3><p><?=count($all_courses)?> total · <?=$pending_courses?> pending</p></div>
+      <div style="display:flex;gap:12px;align-items:center;">
+       <a href="add_course.php" class="btn-add-trainer">
+            <i class="fa-solid fa-user-plus"></i> Add Course
+        </a>
       <div class="srch"><i class="fas fa-search"></i><input type="text" id="crsearch" placeholder="Search course..." onkeyup="filterTable('crsearch','crtable')"/></div>
     </div>
+        </div>
     <div class="tw">
       <table id="crtable">
-        <thead><tr><th>#</th><th>Title</th><th>Instructor</th><th>Category</th><th>Price</th><th>Submitted</th><th>Status</th><th>Actions</th></tr></thead>
-        <tbody>
-        <?php if(empty($all_courses)): ?>
-          <tr><td colspan="8" style="text-align:center;color:var(--muted);padding:28px">No courses found. Courses appear when instructors submit them.</td></tr>
-        <?php else: foreach($all_courses as $i=>$c):
-          $sb = match($c['status']){'approved'=>'<span class="bx bx-g"><i class="fas fa-check"></i> Approved</span>','rejected'=>'<span class="bx bx-r"><i class="fas fa-times"></i> Rejected</span>',default=>'<span class="bx bx-o"><i class="fas fa-clock"></i> Pending</span>'};
-        ?>
-          <tr>
-            <td><?=$i+1?></td>
-            <td><strong><?=htmlspecialchars($c['title'])?></strong></td>
-            <td><?=htmlspecialchars($c['instructor_name']??'—')?></td>
-            <td><?=htmlspecialchars($c['category'])?></td>
-            <td>&#8377;<?=number_format($c['price'],2)?></td>
-            <td><?=date('M d, Y',strtotime($c['created_at']))?></td>
-            <td><?=$sb?></td>
-            <td>
-              <?php if($c['status']==='pending'): ?>
-              <div style="display:flex;gap:5px">
-                <form method="POST" style="display:inline"><input type="hidden" name="action" value="approve_course"/><input type="hidden" name="course_id" value="<?=$c['id']?>"/><button class="btn btn-success btn-sm"><i class="fas fa-check"></i> Approve</button></form>
-                <form method="POST" style="display:inline"><input type="hidden" name="action" value="reject_course"/><input type="hidden" name="course_id" value="<?=$c['id']?>"/><button class="btn btn-danger btn-sm"><i class="fas fa-times"></i> Reject</button></form>
-              </div>
-              <?php else: echo '<span style="color:var(--muted)">—</span>'; endif; ?>
-            </td>
-          </tr>
-        <?php endforeach; endif; ?>
-        </tbody>
+        <thead><tr><th>#</th><th>Title</th><th>Instructor</th><th>Video</th><th>Subtitile</th><th>Description</th><th>Section Name</th><th>Lesson Title</th><th>Level</th><th>Category</th><th>Price</th><th>Rating</th><th>Duration</th><th>Sort Order</th><th>Submitted</th><th>Status</th><th>Actions</th></tr></thead>
+       <?php if(empty($all_courses)): ?>
+
+<tr>
+<td colspan="17" style="text-align:center;color:var(--muted);padding:28px">
+No courses found. Courses appear when instructors submit them.
+</td>
+</tr>
+
+<?php else: ?>
+
+<?php foreach($all_courses as $i => $c){ ?>
+
+<tr>
+
+<td><?= $i+1 ?></td>
+
+<td><?= htmlspecialchars($c['title']) ?></td>
+
+<td><?= htmlspecialchars($c['instructor_name']) ?></td>
+
+<td>
+<video width="120" controls>
+<source src="uploads/course/videos/<?= htmlspecialchars($c['video_file']) ?>" type="video/mp4">
+Your browser does not support video.
+</video>
+</td>
+
+<td><?= htmlspecialchars($c['subtitle']) ?></td>
+
+<td><?= htmlspecialchars($c['description']) ?></td>
+
+<td><?= htmlspecialchars($c['section_name']) ?></td>
+
+<td><?= htmlspecialchars($c['lesson_title']) ?></td>
+
+<td><?= htmlspecialchars($c['level']) ?></td>
+
+<td><?= htmlspecialchars($c['category_name']) ?></td>
+
+<td>₹<?= number_format($c['price'],2) ?></td>
+
+<td><?= htmlspecialchars($c['rating']) ?></td>
+
+<td><?= htmlspecialchars($c['duration']) ?></td>
+
+<td><?= htmlspecialchars($c['sort_order']) ?></td>
+
+<td><?= date("d M Y",strtotime($c['created_at'])) ?></td>
+
+<td>
+    <div style="display:flex;align-items:center;gap:8px;">
+
+       <!-- Suspend / Activate -->
+        
+<form method="POST" style="margin:0;">
+    <input type="hidden" name="action" value="course_status">
+    <input type="hidden" name="course_id" value="<?=$c['id']?>">
+
+    <select name="status" class="status-select" onchange="this.form.submit()">
+        <option value="Pending" <?=$c['status']=='Pending'?'selected':''?>>Pending</option>
+        <option value="Approved" <?=$c['status']=='Approved'?'selected':''?>>Approved</option>
+        <option value="Rejected" <?=$c['status']=='Rejected'?'selected':''?>>Rejected</option>
+    </select>
+</form>
+</td>
+   <td>   
+<!-- Edit -->
+<a href="course_edit.php?id=<?=$c['id']?>" class="action-icon edit">
+    <i class="fas fa-pen"></i>
+</a>
+
+<!-- Delete -->
+<a href="course_delete.php?id=<?=$c['id']?>"
+   onclick="return confirm('Delete this student?')"
+   class="action-icon delete">
+    <i class="fas fa-trash"></i>
+</a>
+
+</div>
+</td>
+
+</tr>
+
+<?php } ?>
+
+<?php endif; ?>
+
       </table>
     </div>
   </div>
@@ -835,7 +1243,7 @@ tr:hover td{background:rgba(108,99,255,.03)}
   <div class="dc">
     <div class="dc-head"><div><h3>All Requests</h3><p><?=count($all_corp)?> total</p></div></div>
     <div class="tw">
-      <table>
+      <table><tbody>
         <thead><tr><th>#</th><th>Company</th><th>Program</th><th>Mode</th><th>Deadline</th><th>Status</th><th>Assign Trainer</th></tr></thead>
         <tbody>
         <?php if(empty($all_corp)): ?>

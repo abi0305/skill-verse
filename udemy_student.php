@@ -377,7 +377,7 @@ $tabs = [
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Student Portal | Udemy</title>
+    <title>Student Portal | Skill Verse</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -407,8 +407,8 @@ $tabs = [
         <!-- Logo -->
         <div class="h-20 flex items-center px-6 border-b border-slate-800/80 shrink-0">
             <a href="udemy.php" class="flex items-center gap-2 text-2xl font-bold tracking-tight text-white hover:opacity-80 transition">
-                <span class="w-8 h-8 bg-gradient-to-tr from-cyan-600 to-blue-600 rounded-lg flex items-center justify-center font-bold text-sm shadow-lg shadow-cyan-500/20">U</span>
-                <span>udemy</span>
+                <span class="w-8 h-8 bg-gradient-to-tr from-cyan-600 to-blue-600 rounded-lg flex items-center justify-center font-bold text-sm shadow-lg shadow-cyan-500/20">SV</span>
+                <span>Skill Verse</span>
             </a>
             <span class="ml-2 px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-400 text-[10px] font-bold uppercase tracking-wider border border-cyan-500/20">Student</span>
         </div>

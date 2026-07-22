@@ -14,7 +14,7 @@ if (!$db_initialized) {
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Database Setup Required | Udemy Clone</title>
+        <title>Database Setup Required | Skill Verse</title>
         <script src="https://cdn.tailwindcss.com"></script>
         <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
         <script src="https://unpkg.com/lucide@latest"></script>
@@ -118,7 +118,7 @@ if ($selected_cat > 0) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Udemy Clone - Learning Platform</title>
+    <title>Skill Verse - Learning Platform</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -449,7 +449,7 @@ if ($selected_cat > 0) {
             <!-- 4. Udemy Business Dropdown -->
             <div class="relative group/main4">
                 <button class="text-slate-350 hover:text-white flex items-center gap-1 py-1 focus:outline-none select-none">
-                    Udemy Business <i data-lucide="chevron-down" class="w-3.5 h-3.5 group-hover/main4:rotate-180 transition-transform duration-200"></i>
+                    Business Plan <i data-lucide="chevron-down" class="w-3.5 h-3.5 group-hover/main4:rotate-180 transition-transform duration-200"></i>
                 </button>
                 <div class="absolute left-0 mt-2 w-56 bg-slate-900/95 backdrop-blur-xl border border-slate-800/80 rounded-xl shadow-2xl invisible opacity-0 group-hover/main4:visible group-hover/main4:opacity-100 transition-all duration-150 z-50 p-1">
                     <div class="relative group/sub flex items-center justify-between px-3 py-2 text-[11px] font-bold text-slate-350 hover:bg-violet-600/10 hover:text-violet-400 rounded-lg cursor-pointer transition">
@@ -475,7 +475,7 @@ if ($selected_cat > 0) {
             <!-- 5. Teach on Udemy Link -->
             <a href="udemy_trainer_landing.php" class="text-violet-400 hover:text-white flex items-center gap-1.5 py-1 font-bold transition">
                 <i data-lucide="graduation-cap" class="w-4 h-4"></i>
-                Teach on Udemy
+                Teach on Skill Verse
             </a>
             <!-- 6. Corporate-->
             <a href="udemy_corp.php" class="text-violet-400 hover:text-white flex items-center gap-1.5 py-1 font-bold transition">

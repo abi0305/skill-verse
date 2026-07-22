@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once "db.php";
+require_once "utils/email_helper.php";
 $error = "";
 $success = "";
 $tab = isset($_GET['tab']) ? $_GET['tab'] : 'login';
@@ -19,7 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         if (empty($name) || empty($email)) {
             $error = "Please fill in all fields.";
         } else {
-            $result = mysqli_query($conn, "SELECT * FROM `udemy_users` WHERE `email` = '$email' AND `name` = '$name'");
+                        $result = mysqli_query($conn, "SELECT * FROM `udemy_users` WHERE `email` = '$email' AND `name` = '$name' AND `email_verified` = 1");
             if ($result && mysqli_num_rows($result) > 0) {
                 $user = mysqli_fetch_assoc($result);
                 $_SESSION['user_id'] = $user['id'];
@@ -36,42 +37,67 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             }
         }
     } elseif (isset($_POST['action']) && $_POST['action'] == 'register') {
-        $name = mysqli_real_escape_string($conn, trim($_POST['name']));
-        $email = mysqli_real_escape_string($conn, trim($_POST['email']));
-        $password = trim($_POST['password']);
-        $role = mysqli_real_escape_string($conn, $_POST['role']);
-        if (empty($name) || empty($email) || empty($password) || empty($role)) {
-            $error = "Please fill in all fields.";
-        } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $error = "Please enter a valid email address.";
-        } elseif (strlen($password) < 6) {
-            $error = "Password must be at least 6 characters.";
+    $name = mysqli_real_escape_string($conn, trim($_POST['name']));
+    $email = mysqli_real_escape_string($conn, trim($_POST['email']));
+    $password = trim($_POST['password']);
+    $role = mysqli_real_escape_string($conn, $_POST['role']);
+
+    // Validate inputs
+    if (empty($name) || empty($email) || empty($password) || empty($role)) {
+        $error = "Please fill in all fields.";
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $error = "Please enter a valid email address.";
+    } elseif (strlen($password) < 6) {
+        $error = "Password must be at least 6 characters.";
+    } else {
+        // Check if email already exists
+        $stmt = $conn->prepare('SELECT id FROM udemy_users WHERE email = ?');
+        $stmt->bind_param('s', $email);
+        $stmt->execute();
+        $stmt->store_result();
+        if ($stmt->num_rows > 0) {
+            $error = "This email is already registered. Please log in.";
+            $stmt->close();
         } else {
-            // Check if user already exists
-            $check_email = mysqli_query($conn, "SELECT id FROM `udemy_users` WHERE `email` = '$email'");
-            if (mysqli_num_rows($check_email) > 0) {
-                $error = "An account with this email already exists.";
+            $stmt->close();
+            // Generate OTP
+            $otp = random_int(100000, 999999);
+            $otpHash = password_hash((string)$otp, PASSWORD_DEFAULT);
+            $expiresAt = date('Y-m-d H:i:s', strtotime('+10 minutes'));
+
+            // Insert user with email_verified = 0
+            $hashedPassword = password_hash($password, PASSWORD_BCRYPT);
+            $insertUser = $conn->prepare('INSERT INTO udemy_users (name, email, password, role, email_verified) VALUES (?, ?, ?, ?, 0)');
+            $insertUser->bind_param('ssss', $name, $email, $hashedPassword, $role);
+            if (!$insertUser->execute()) {
+                $error = "Registration failed. Please try again.";
             } else {
-                $hashed_password = password_hash($password, PASSWORD_BCRYPT);
-                $insert = "INSERT INTO `udemy_users` (`name`, `email`, `password`, `role`) VALUES ('$name', '$email', '$hashed_password', '$role')";
-                if (mysqli_query($conn, $insert)) {
-                    if ($role === 'corporate') {
-                        $new_id = mysqli_insert_id($conn);
-                        $_SESSION['user_id'] = $new_id;
-                        $_SESSION['user_name'] = $name;
-                        $_SESSION['user_email'] = $email;
-                        $_SESSION['user_role'] = 'corporate';
-                        header("Location: udemy_corp_profile.php");
-                        exit();
-                    }
-                    $success = "Registration successful! You can now log in.";
-                    $tab = 'login';
+                $newUserId = $insertUser->insert_id;
+                $insertUser->close();
+
+                // Insert OTP record
+                $insertOtp = $conn->prepare('INSERT INTO email_otps (user_id, email, otp_hash, expires_at, is_used) VALUES (?, ?, ?, ?, 0)');
+                $insertOtp->bind_param('isss', $newUserId, $email, $otpHash, $expiresAt);
+                $insertOtp->execute();
+                $insertOtp->close();
+
+                // Send OTP email
+                $emailResult = sendOtpEmail($email, $otp);
+                if (!$emailResult['success']) {
+                    // Rollback on email failure
+                    $conn->query("DELETE FROM udemy_users WHERE id = $newUserId");
+                    $conn->query("DELETE FROM email_otps WHERE user_id = $newUserId");
+                    $error = "Failed to send verification email. Please try again later.";
                 } else {
-                    $error = "Registration failed. Please try again.";
+                    // Store pending user id for verification
+                    $_SESSION['pending_user_id'] = $newUserId;
+                    header('Location: udemy_verify_otp.php');
+                    exit();
                 }
             }
         }
     }
+}
 }
 ?>
 <!DOCTYPE html>
@@ -79,7 +105,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Join Udemy - Login & Sign Up</title>
+    <title>Join Skill Verse - Login & Sign Up</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -95,8 +121,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         <!-- Brand logo/name -->
         <div class="flex flex-col items-center mb-8">
             <a href="udemy.php" class="flex items-center gap-2 text-2xl font-bold tracking-tight text-white">
-                <span class="w-10 h-10 bg-gradient-to-tr from-violet-600 to-fuchsia-600 rounded-xl flex items-center justify-center font-bold text-lg shadow-lg shadow-violet-500/20">U</span>
-                <span>udemy</span>
+                <span class="w-10 h-10 bg-gradient-to-tr from-violet-600 to-fuchsia-600 rounded-xl flex items-center justify-center font-bold text-lg shadow-lg shadow-violet-500/20">SV</span>
+                <span>Skill Verse</span>
             </a>
             <p class="text-slate-400 text-xs mt-2">Unlock your potential with premium courses</p>
         </div>
@@ -144,7 +170,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                 </div>
             </div>
             <button type="submit" class="w-full py-3 bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 text-white font-medium rounded-xl shadow-lg transition-all duration-200 hover:-translate-y-0.5 shadow-violet-500/10 mt-6">
-                Sign In to Udemy
+                Sign In to Skill Verse
             </button>
         </form>
         <!-- REGISTER FORM -->
@@ -246,3 +272,4 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     </script>
 </body>
 </html>
+

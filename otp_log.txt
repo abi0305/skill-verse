@@ -1,0 +1,4 @@
+[abi822025@gmail.com] OTP: 578992
+[subramani.kumar30@gmail.com] Mail error: SMTP Error: Could not authenticate.
+[subramani.kumar30@gmail.com] Mail error: SMTP Error: Could not authenticate.
+[jorie@gmail.com] Mail error: SMTP Error: Could not connect to SMTP host. Failed to connect to server

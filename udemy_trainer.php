@@ -378,6 +378,94 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         .shimmer { animation: shimmer 2s infinite linear; }
         @keyframes shimmer { 0% { opacity: 0.8; } 50% { opacity: 0.5; } 100% { opacity: 0.8; } }
+        /* Sidebar */
+.menu-item{
+    list-style:none;
+    margin:12px 0;
+}
+
+.menu-link{
+    position:relative;
+    display:flex;
+    align-items:center;
+    gap:16px;
+    padding:14px 18px;
+    text-decoration:none;
+    color:#cbd5e1;
+    font-size:16px;
+    font-weight:600;
+    border-radius:14px;
+    overflow:hidden;
+    transition:.35s;
+    background:rgba(255,255,255,.03);
+    border:1px solid rgba(255,255,255,.05);
+}
+
+.menu-link i{
+    width:45px;
+    height:45px;
+    border-radius:12px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:20px;
+    background:linear-gradient(135deg,#6366f1,#8b5cf6);
+    color:#fff;
+    transition:.35s;
+    box-shadow:0 8px 20px rgba(99,102,241,.35);
+}
+
+.menu-link span{
+    flex:1;
+    letter-spacing:.4px;
+}
+
+/* Hover Effect */
+.menu-link:hover{
+    color:#fff;
+    transform:translateX(8px);
+    background:linear-gradient(90deg,#4f46e5,#7c3aed);
+    box-shadow:0 10px 30px rgba(99,102,241,.35);
+}
+
+.menu-link:hover i{
+    transform:rotate(-10deg) scale(1.12);
+    background:#fff;
+    color:#4f46e5;
+}
+
+/* Left Active Line */
+.menu-link::before{
+    content:"";
+    position:absolute;
+    left:0;
+    top:0;
+    width:5px;
+    height:100%;
+    background:#22d3ee;
+    transform:scaleY(0);
+    transition:.3s;
+}
+
+.menu-link:hover::before{
+    transform:scaleY(1);
+}
+
+/* Active Menu */
+.menu-link.active{
+    background:linear-gradient(90deg,#4f46e5,#7c3aed);
+    color:#fff;
+    box-shadow:0 10px 30px rgba(99,102,241,.4);
+}
+
+.menu-link.active i{
+    background:#fff;
+    color:#4f46e5;
+}
+
+.menu-link.active::before{
+    transform:scaleY(1);
+}
     </style>
 </head>
 <body class="bg-[#0b0f19] text-slate-100 min-h-screen flex flex-col" style="background: radial-gradient(ellipse at 80% 10%, rgba(139,92,246,0.07) 0%, transparent 60%), radial-gradient(ellipse at 10% 90%, rgba(6,182,212,0.06) 0%, transparent 55%), #0b0f19;">
@@ -387,7 +475,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <div class="flex items-center gap-3">
         <a href="udemy.php" class="flex items-center gap-2 text-xl font-bold text-white">
             <span class="w-9 h-9 bg-gradient-to-tr from-violet-600 to-fuchsia-600 rounded-xl flex items-center justify-center font-bold shadow-lg shadow-violet-500/20">U</span>
-            <span class="hidden sm:inline">udemy</span>
+            <span class="hidden sm:inline">Skill Verse</span>
         </a>
         <span class="text-[9px] bg-violet-900/40 border border-violet-500/30 text-violet-300 font-bold px-2 py-0.5 rounded-lg uppercase tracking-wider">Faculty Trainer Portal</span>
     </div>
@@ -417,7 +505,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 <!-- MAIN LAYOUT -->
 <div class="flex flex-grow overflow-hidden">
-    
+
     <!-- SIDEBAR -->
     <aside class="w-64 shrink-0 bg-[#0d1424]/90 border-r border-slate-800/60 flex flex-col overflow-y-auto hidden lg:flex">
         <!-- Faculty Profile Card -->
@@ -432,6 +520,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <span class="w-1.5 h-1.5 rounded-full inline-block <?php echo $is_verified ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse'; ?>"></span> 
                         <?php echo $is_verified ? 'Verified Trainer' : 'Pending Verification'; ?>
                     </span>
+                    <li>
+   
                 </div>
             </div>
         </div>
@@ -465,10 +555,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <?php endforeach; ?>
             </select>
         </div>
+          <li>
+    <a href="add_course.php" class="menu-link">
+        <i class="fa-solid fa-book-open-reader"></i>
+        <span>Add Course</span>
+    </a>
+</li>
 
         <!-- Workflow Status Bar -->
         <div class="glass-panel rounded-2xl p-4 flex items-center justify-between gap-4">
+            
             <div class="flex-grow">
+              
                 <div class="flex justify-between text-xs font-bold mb-2">
                     <span class="text-slate-350">Faculty Training Workflow Progression</span>
                     <span class="text-violet-400">Step <?php echo $tabs[$tab]['step']; ?> / 12: <?php echo $tabs[$tab]['label']; ?></span>
