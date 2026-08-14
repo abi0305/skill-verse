@@ -1,6 +1,23 @@
+
+
 <?php
+// ─── Configure PHP for Large File/Video Uploads ──────────────────────────────
+@ini_set('upload_max_filesize', '4096M');
+@ini_set('post_max_size', '4096M');
+@ini_set('max_execution_time', '3600');
+@ini_set('max_input_time', '3600');
+@ini_set('memory_limit', '1024M');
+
 session_start();
 require_once "db.php";
+
+// Ensure Upload Folders Exist
+if (!is_dir("uploads/course/videos/")) {
+    mkdir("uploads/course/videos/", 0777, true);
+}
+if (!is_dir("uploads/course/")) {
+    mkdir("uploads/course/", 0777, true);
+}
 
 // ─── Auth Gate ────────────────────────────────────────────────────────────────
 if (!isset($_SESSION['user_id']) || ($_SESSION['user_role'] ?? '') !== 'admin') {
@@ -10,6 +27,48 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['user_role'] ?? '') !== 'admin') 
 
 $admin_name = $_SESSION['user_name'] ?? 'Administrator';
 
+// ─── Ensure Support Tables Exist ─────────────────────────────────────────────
+mysqli_query($conn, "CREATE TABLE IF NOT EXISTS udemy_notifications (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    title VARCHAR(255) NOT NULL,
+    body TEXT NOT NULL,
+    target_role VARCHAR(50) DEFAULT 'all',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+mysqli_query($conn, "CREATE TABLE IF NOT EXISTS udemy_certificates (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    course_name VARCHAR(255) NOT NULL,
+    grade VARCHAR(20) DEFAULT 'Pass',
+    issued_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+mysqli_query($conn, "CREATE TABLE IF NOT EXISTS udemy_employees (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    employee_code VARCHAR(50) NOT NULL,
+    name VARCHAR(255) NOT NULL,
+    email VARCHAR(255) DEFAULT '',
+    mobile VARCHAR(50) DEFAULT '',
+    gender VARCHAR(20) DEFAULT '',
+    dob DATE DEFAULT NULL,
+    department VARCHAR(100) DEFAULT '',
+    designation VARCHAR(100) DEFAULT '',
+    employee_type VARCHAR(100) DEFAULT '',
+    qualification VARCHAR(255) DEFAULT '',
+    experience INT DEFAULT 0,
+    joining_date DATE DEFAULT NULL,
+    salary DECIMAL(10,2) DEFAULT 0.00,
+    address TEXT,
+    status VARCHAR(20) DEFAULT 'Active',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+mysqli_query($conn, "CREATE TABLE IF NOT EXISTS udemy_categories (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(255) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
 // ─── Handle POST Actions ──────────────────────────────────────────────────────
 $msg = '';
 $msg_type = 'success';
@@ -17,6 +76,7 @@ $msg_type = 'success';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
 
+    // TRAINER ACTIONS
     if ($action === 'approve_trainer') {
         $tid = intval($_POST['trainer_id']);
         mysqli_query($conn, "UPDATE udemy_trainer_profiles SET is_verified=1 WHERE id=$tid");
@@ -26,6 +86,373 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         mysqli_query($conn, "UPDATE udemy_trainer_profiles SET is_verified=2 WHERE id=$tid");
         $msg = "Trainer rejected.";
         $msg_type = 'warning';
+    } elseif ($action === 'add_trainer') {
+        $name       = mysqli_real_escape_string($conn, $_POST['name'] ?? '');
+        $email      = mysqli_real_escape_string($conn, $_POST['email'] ?? '');
+        $pass_raw   = $_POST['password'] ?? '123456';
+        $password   = password_hash($pass_raw, PASSWORD_DEFAULT);
+        $college    = mysqli_real_escape_string($conn, $_POST['college_name'] ?? '');
+        $department = mysqli_real_escape_string($conn, $_POST['department'] ?? '');
+        $experience = intval($_POST['experience_years'] ?? 0);
+        $skills     = mysqli_real_escape_string($conn, $_POST['skills'] ?? '');
+
+        $chk_u = mysqli_query($conn, "SELECT id FROM udemy_users WHERE email='$email'");
+        if ($chk_u && mysqli_num_rows($chk_u) > 0) {
+            $u_row = mysqli_fetch_assoc($chk_u);
+            $u_id  = $u_row['id'];
+        } else {
+            mysqli_query($conn, "INSERT INTO udemy_users (name, email, password, role, status) VALUES ('$name', '$email', '$password', 'instructor', 'active')");
+            $u_id = mysqli_insert_id($conn);
+        }
+
+        if ($u_id > 0) {
+            mysqli_query($conn, "INSERT INTO udemy_trainer_profiles (user_id, college_name, department, experience_years, skills, is_verified) VALUES ($u_id, '$college', '$department', $experience, '$skills', 1)");
+            $msg = "New trainer added successfully!";
+        } else {
+            $msg = "Error creating user account for trainer.";
+            $msg_type = 'warning';
+        }
+    } elseif ($action === 'update_trainer') {
+        $tid        = intval($_POST['trainer_id']);
+        $u_id       = intval($_POST['user_id']);
+        $name       = mysqli_real_escape_string($conn, $_POST['name'] ?? '');
+        $email      = mysqli_real_escape_string($conn, $_POST['email'] ?? '');
+        $college    = mysqli_real_escape_string($conn, $_POST['college_name'] ?? '');
+        $department = mysqli_real_escape_string($conn, $_POST['department'] ?? '');
+        $experience = intval($_POST['experience_years'] ?? 0);
+        $skills     = mysqli_real_escape_string($conn, $_POST['skills'] ?? '');
+
+        mysqli_query($conn, "UPDATE udemy_users SET name='$name', email='$email' WHERE id='$u_id'");
+        mysqli_query($conn, "UPDATE udemy_trainer_profiles SET college_name='$college', department='$department', experience_years='$experience', skills='$skills' WHERE id='$tid'");
+        $msg = "Trainer details updated successfully!";
+    } elseif ($action === 'delete_trainer') {
+        $tid = intval($_POST['trainer_id']);
+        mysqli_query($conn, "DELETE FROM udemy_trainer_profiles WHERE id=$tid");
+        $msg = "Trainer deleted successfully.";
+        $msg_type = 'warning';
+    
+    // STUDENT ACTIONS
+    } elseif ($action === 'add_student') {
+        $name           = mysqli_real_escape_string($conn, $_POST['name'] ?? '');
+        $email          = mysqli_real_escape_string($conn, $_POST['email'] ?? '');
+        $pass_raw       = $_POST['password'] ?? '123456';
+        $password       = password_hash($pass_raw, PASSWORD_DEFAULT);
+        $status         = mysqli_real_escape_string($conn, $_POST['status'] ?? 'active');
+        $email_verified = intval($_POST['email_verified'] ?? 1);
+
+        $sql = "INSERT INTO udemy_users (name, email, password, role, status, email_verified) VALUES ('$name', '$email', '$password', 'student', '$status', '$email_verified')";
+        if (mysqli_query($conn, $sql)) {
+            $u_id = mysqli_insert_id($conn);
+            mysqli_query($conn, "INSERT INTO udemy_student_training (user_id) VALUES ('$u_id')");
+            $msg = "New student added successfully!";
+        } else {
+            $msg = "Error adding student: " . mysqli_error($conn);
+            $msg_type = 'warning';
+        }
+    } elseif ($action === 'update_student') {
+        $u_id                = intval($_POST['user_id']);
+        $t_id                = intval($_POST['training_id']);
+        $name                = mysqli_real_escape_string($conn, $_POST['name'] ?? '');
+        $email               = mysqli_real_escape_string($conn, $_POST['email'] ?? '');
+        $skills_required     = mysqli_real_escape_string($conn, $_POST['skills_required'] ?? '');
+        $mode                = mysqli_real_escape_string($conn, $_POST['mode'] ?? 'Online');
+        $assigned_trainer_id = !empty($_POST['assigned_trainer_id']) ? intval($_POST['assigned_trainer_id']) : "NULL";
+
+        mysqli_query($conn, "UPDATE udemy_users SET name='$name', email='$email' WHERE id='$u_id'");
+        mysqli_query($conn, "UPDATE udemy_student_training SET skills_required='$skills_required', mode='$mode', assigned_trainer_id=$assigned_trainer_id WHERE id='$t_id'");
+        $msg = "Student details updated successfully!";
+    } elseif ($action === 'delete_student') {
+        $t_id = intval($_POST['training_id']);
+        $res  = mysqli_query($conn, "SELECT user_id FROM udemy_student_training WHERE id=$t_id");
+        if ($res && mysqli_num_rows($res) > 0) {
+            $u_id = intval(mysqli_fetch_assoc($res)['user_id']);
+            mysqli_query($conn, "DELETE FROM udemy_student_training WHERE id=$t_id");
+            if ($u_id > 0) {
+                mysqli_query($conn, "DELETE FROM udemy_users WHERE id=$u_id");
+            }
+        } else {
+            mysqli_query($conn, "DELETE FROM udemy_student_training WHERE id=$t_id");
+        }
+        $msg = "Student deleted successfully.";
+        $msg_type = 'warning';
+    
+    // CORPORATE ACTIONS
+    } elseif ($action === 'add_corporate') {
+        $name           = mysqli_real_escape_string($conn, $_POST['name'] ?? '');
+        $company_name   = mysqli_real_escape_string($conn, $_POST['company_name'] ?? '');
+        $email          = mysqli_real_escape_string($conn, $_POST['email'] ?? '');
+        $pass_raw       = $_POST['password'] ?? '123456';
+        $password       = password_hash($pass_raw, PASSWORD_DEFAULT);
+        $status         = mysqli_real_escape_string($conn, $_POST['status'] ?? 'active');
+        $email_verified = intval($_POST['email_verified'] ?? 1);
+        $industry       = mysqli_real_escape_string($conn, $_POST['industry'] ?? '');
+        $company_size   = mysqli_real_escape_string($conn, $_POST['company_size'] ?? '');
+        $contact_person = mysqli_real_escape_string($conn, $_POST['contact_person'] ?? '');
+        $phone          = mysqli_real_escape_string($conn, $_POST['phone'] ?? '');
+        $gst_number     = mysqli_real_escape_string($conn, $_POST['gst_number'] ?? '');
+        $address        = mysqli_real_escape_string($conn, $_POST['address'] ?? '');
+        $website        = mysqli_real_escape_string($conn, $_POST['website'] ?? '');
+
+        $sql1 = "INSERT INTO udemy_users (name, email, password, role, status, email_verified) VALUES ('$name', '$email', '$password', 'corporate', '$status', '$email_verified')";
+        if (mysqli_query($conn, $sql1)) {
+            $u_id = mysqli_insert_id($conn);
+            $sql2 = "INSERT INTO udemy_corporate_profiles (user_id, company_name, email, industry, company_size, contact_person, phone, gst_number, address, website, is_profile_complete) 
+                     VALUES ($u_id, '$company_name', '$email', '$industry', '$company_size', '$contact_person', '$phone', '$gst_number', '$address', '$website', 1)";
+            mysqli_query($conn, $sql2);
+            $msg = "Corporate account created successfully!";
+        } else {
+            $msg = "Error adding corporate account: " . mysqli_error($conn);
+            $msg_type = 'warning';
+        }
+    } elseif ($action === 'update_corporate') {
+        $u_id                = intval($_POST['user_id']);
+        $company_name        = mysqli_real_escape_string($conn, $_POST['company_name'] ?? '');
+        $email               = mysqli_real_escape_string($conn, $_POST['email'] ?? '');
+        $industry            = mysqli_real_escape_string($conn, $_POST['industry'] ?? '');
+        $company_size        = mysqli_real_escape_string($conn, $_POST['company_size'] ?? '');
+        $contact_person      = mysqli_real_escape_string($conn, $_POST['contact_person'] ?? '');
+        $phone               = mysqli_real_escape_string($conn, $_POST['phone'] ?? '');
+        $address             = mysqli_real_escape_string($conn, $_POST['address'] ?? '');
+        $website             = mysqli_real_escape_string($conn, $_POST['website'] ?? '');
+        $title               = mysqli_real_escape_string($conn, $_POST['title'] ?? '');
+        $duration_hours      = intval($_POST['duration_hours'] ?? 0);
+        $assigned_trainer_id = !empty($_POST['assigned_trainer_id']) ? intval($_POST['assigned_trainer_id']) : "NULL";
+        $amount              = floatval($_POST['amount'] ?? 0);
+        $preferred_date      = !empty($_POST['preferred_date']) ? "'" . mysqli_real_escape_string($conn, $_POST['preferred_date']) . "'" : "NULL";
+        $class_status        = mysqli_real_escape_string($conn, $_POST['class_status'] ?? 'Pending');
+
+        mysqli_query($conn, "UPDATE udemy_corporate_profiles SET company_name='$company_name', email='$email', industry='$industry', company_size='$company_size', contact_person='$contact_person', phone='$phone', address='$address', website='$website' WHERE user_id='$u_id'");
+
+        $chk_c = mysqli_query($conn, "SELECT id FROM udemy_corp_online_classes WHERE user_id='$u_id'");
+        if ($chk_c && mysqli_num_rows($chk_c) > 0) {
+            mysqli_query($conn, "UPDATE udemy_corp_online_classes SET title='$title', duration_hours='$duration_hours', assigned_trainer_id=$assigned_trainer_id, amount='$amount', preferred_date=$preferred_date, class_status='$class_status' WHERE user_id='$u_id'");
+        } else {
+            mysqli_query($conn, "INSERT INTO udemy_corp_online_classes (user_id, title, duration_hours, assigned_trainer_id, amount, preferred_date, class_status) VALUES ($u_id, '$title', '$duration_hours', $assigned_trainer_id, '$amount', $preferred_date, '$class_status')");
+        }
+        $msg = "Corporate details updated successfully!";
+    } elseif ($action === 'delete_corporate') {
+        $u_id = intval($_POST['corporate_id']);
+        mysqli_query($conn, "DELETE FROM udemy_corporate_profiles WHERE user_id=$u_id");
+        mysqli_query($conn, "DELETE FROM udemy_corp_online_classes WHERE user_id=$u_id");
+        mysqli_query($conn, "DELETE FROM udemy_users WHERE id=$u_id");
+        $msg = "Corporate client deleted successfully.";
+        $msg_type = 'warning';
+
+    // EMPLOYEE ACTIONS
+    } elseif ($action === 'save_employee') {
+        $employee_code = "EMP" . rand(1000, 9999);
+        $name          = mysqli_real_escape_string($conn, $_POST['name'] ?? '');
+        $email         = mysqli_real_escape_string($conn, $_POST['email'] ?? '');
+        $mobile        = mysqli_real_escape_string($conn, $_POST['mobile'] ?? '');
+        $gender        = mysqli_real_escape_string($conn, $_POST['gender'] ?? '');
+        $dob           = !empty($_POST['dob']) ? "'" . mysqli_real_escape_string($conn, $_POST['dob']) . "'" : "NULL";
+        $department    = mysqli_real_escape_string($conn, $_POST['department'] ?? '');
+        $designation   = mysqli_real_escape_string($conn, $_POST['designation'] ?? '');
+        $employee_type = mysqli_real_escape_string($conn, $_POST['employee_type'] ?? '');
+        $qualification = mysqli_real_escape_string($conn, $_POST['qualification'] ?? '');
+        $experience    = intval($_POST['experience'] ?? 0);
+        $joining_date  = !empty($_POST['joining_date']) ? "'" . mysqli_real_escape_string($conn, $_POST['joining_date']) . "'" : "NULL";
+        $salary        = floatval($_POST['salary'] ?? 0);
+        $address       = mysqli_real_escape_string($conn, $_POST['address'] ?? '');
+        $status        = mysqli_real_escape_string($conn, $_POST['status'] ?? 'Active');
+
+        $ins_sql = "INSERT INTO udemy_employees 
+        (employee_code, name, email, mobile, gender, dob, department, designation, employee_type, qualification, experience, joining_date, salary, address, status)
+        VALUES 
+        ('$employee_code', '$name', '$email', '$mobile', '$gender', $dob, '$department', '$designation', '$employee_type', '$qualification', $experience, $joining_date, $salary, '$address', '$status')";
+
+        if (mysqli_query($conn, $ins_sql)) {
+            $msg = "Employee ($employee_code) saved successfully!";
+        } else {
+            $msg = "Error adding employee: " . mysqli_error($conn);
+            $msg_type = 'warning';
+        }
+    } elseif ($action === 'update_employee') {
+        $emp_id        = intval($_POST['employee_id']);
+        $name          = mysqli_real_escape_string($conn, $_POST['name'] ?? '');
+        $email         = mysqli_real_escape_string($conn, $_POST['email'] ?? '');
+        $mobile        = mysqli_real_escape_string($conn, $_POST['mobile'] ?? '');
+        $gender        = mysqli_real_escape_string($conn, $_POST['gender'] ?? '');
+        $dob           = !empty($_POST['dob']) ? "'" . mysqli_real_escape_string($conn, $_POST['dob']) . "'" : "NULL";
+        $department    = mysqli_real_escape_string($conn, $_POST['department'] ?? '');
+        $designation   = mysqli_real_escape_string($conn, $_POST['designation'] ?? '');
+        $employee_type = mysqli_real_escape_string($conn, $_POST['employee_type'] ?? '');
+        $qualification = mysqli_real_escape_string($conn, $_POST['qualification'] ?? '');
+        $experience    = intval($_POST['experience'] ?? 0);
+        $joining_date  = !empty($_POST['joining_date']) ? "'" . mysqli_real_escape_string($conn, $_POST['joining_date']) . "'" : "NULL";
+        $salary        = floatval($_POST['salary'] ?? 0);
+        $address       = mysqli_real_escape_string($conn, $_POST['address'] ?? '');
+        $status        = mysqli_real_escape_string($conn, $_POST['status'] ?? 'Active');
+
+        $upd_sql = "UPDATE udemy_employees SET 
+            name='$name', email='$email', mobile='$mobile', gender='$gender', dob=$dob,
+            department='$department', designation='$designation', employee_type='$employee_type',
+            qualification='$qualification', experience=$experience, joining_date=$joining_date,
+            salary=$salary, address='$address', status='$status'
+            WHERE id=$emp_id";
+
+        if (mysqli_query($conn, $upd_sql)) {
+            $msg = "Employee updated successfully!";
+        } else {
+            $msg = "Error updating employee: " . mysqli_error($conn);
+            $msg_type = 'warning';
+        }
+    } elseif ($action === 'delete_employee') {
+        $emp_id = intval($_POST['employee_id']);
+        mysqli_query($conn, "DELETE FROM udemy_employees WHERE id=$emp_id");
+        $msg = "Employee deleted successfully.";
+        $msg_type = 'warning';
+
+    // COURSE ACTIONS
+    } elseif ($action === 'save_course') {
+        $title          = mysqli_real_escape_string($conn, $_POST['title'] ?? '');
+        $subtitle       = mysqli_real_escape_string($conn, $_POST['subtitle'] ?? '');
+        $description    = mysqli_real_escape_string($conn, $_POST['description'] ?? '');
+        $price          = floatval($_POST['price'] ?? 0);
+        $level          = mysqli_real_escape_string($conn, $_POST['level'] ?? 'Beginner');
+        $category_id    = intval($_POST['category_id'] ?? 0);
+        $status         = mysqli_real_escape_string($conn, $_POST['status'] ?? 'pending');
+        $instructor_id  = intval($_SESSION['user_id']);
+        $instructor_name= mysqli_real_escape_string($conn, $admin_name);
+
+        $image = "";
+        if (!empty($_FILES['image']['name'])) {
+            $image = time() . "_" . preg_replace("/[^a-zA-Z0-9\._-]/", "", $_FILES['image']['name']);
+            move_uploaded_file($_FILES['image']['tmp_name'], "uploads/course/" . $image);
+        }
+
+        $sql = "INSERT INTO udemy_courses (title, subtitle, description, price, image, level, instructor_name, instructor_id, category_id, status)
+                VALUES ('$title', '$subtitle', '$description', '$price', '$image', '$level', '$instructor_name', '$instructor_id', '$category_id', '$status')";
+        if (mysqli_query($conn, $sql)) {
+            $new_cid = mysqli_insert_id($conn);
+            $msg = "Course created successfully! You can now add videos for this course.";
+        } else {
+            $msg = "Error creating course: " . mysqli_error($conn);
+            $msg_type = 'warning';
+        }
+
+    } elseif ($action === 'save_course_video') {
+        $course_id    = intval($_POST['course_id']);
+        $section_name = mysqli_real_escape_string($conn, $_POST['section_name'] ?? '');
+        $lesson_title = mysqli_real_escape_string($conn, $_POST['lesson_title'] ?? '');
+        $duration     = mysqli_real_escape_string($conn, $_POST['duration'] ?? '');
+        $sort_order   = intval($_POST['sort_order'] ?? 1);
+
+        $video_file = "";
+        if (!empty($_FILES['video_file']['name'])) {
+            $video_file = time() . "_" . preg_replace("/[^a-zA-Z0-9\._-]/", "", $_FILES['video_file']['name']);
+            move_uploaded_file($_FILES['video_file']['tmp_name'], "uploads/course/videos/" . $video_file);
+        }
+
+        $sql = "INSERT INTO udemy_course_videos (course_id, section_name, lesson_title, video_file, duration, sort_order)
+                VALUES ($course_id, '$section_name', '$lesson_title', '$video_file', '$duration', $sort_order)";
+        if (mysqli_query($conn, $sql)) {
+            $msg = "Course video lesson uploaded successfully!";
+        } else {
+            $msg = "Error uploading video: " . mysqli_error($conn);
+            $msg_type = 'warning';
+        }
+
+    } elseif ($action === 'update_course') {
+        $cid             = intval($_POST['id']);
+        $title           = mysqli_real_escape_string($conn, $_POST['title'] ?? '');
+        $subtitle        = mysqli_real_escape_string($conn, $_POST['subtitle'] ?? '');
+        $description     = mysqli_real_escape_string($conn, $_POST['description'] ?? '');
+        $level           = mysqli_real_escape_string($conn, $_POST['level'] ?? 'Beginner');
+        $category_id     = intval($_POST['category_id'] ?? 0);
+        $price           = floatval($_POST['price'] ?? 0);
+        $rating          = floatval($_POST['rating'] ?? 0);
+        $status          = mysqli_real_escape_string($conn, $_POST['status'] ?? 'Pending');
+        $duration        = mysqli_real_escape_string($conn, $_POST['duration'] ?? '');
+        $sort_order      = intval($_POST['sort_order'] ?? 1);
+        $section_name    = mysqli_real_escape_string($conn, $_POST['section_name'] ?? '');
+        $lesson_title    = mysqli_real_escape_string($conn, $_POST['lesson_title'] ?? '');
+
+        $old_v = mysqli_fetch_assoc(mysqli_query($conn, "SELECT video_file FROM udemy_course_videos WHERE course_id=$cid LIMIT 1"));
+        $video_file = $old_v['video_file'] ?? '';
+
+        if (!empty($_FILES['video']['name'])) {
+            $video_file = time() . "_" . preg_replace("/[^a-zA-Z0-9\._-]/", "", $_FILES['video']['name']);
+            move_uploaded_file($_FILES['video']['tmp_name'], "uploads/course/videos/" . $video_file);
+        }
+
+        mysqli_query($conn, "UPDATE udemy_courses SET title='$title', subtitle='$subtitle', description='$description', level='$level', category_id='$category_id', price='$price', rating='$rating', status='$status' WHERE id=$cid");
+
+        $chk_v = mysqli_query($conn, "SELECT id FROM udemy_course_videos WHERE course_id=$cid");
+        if ($chk_v && mysqli_num_rows($chk_v) > 0) {
+            mysqli_query($conn, "UPDATE udemy_course_videos SET duration='$duration', sort_order=$sort_order, section_name='$section_name', lesson_title='$lesson_title', video_file='$video_file' WHERE course_id=$cid");
+        } else {
+            mysqli_query($conn, "INSERT INTO udemy_course_videos (course_id, section_name, lesson_title, video_file, duration, sort_order) VALUES ($cid, '$section_name', '$lesson_title', '$video_file', '$duration', $sort_order)");
+        }
+        $msg = "Course updated successfully!";
+
+    } elseif ($action === 'delete_course') {
+        $cid = intval($_POST['course_id']);
+        mysqli_query($conn, "DELETE FROM udemy_courses WHERE id=$cid");
+        mysqli_query($conn, "DELETE FROM udemy_course_videos WHERE course_id=$cid");
+        $msg = "Course deleted successfully.";
+        $msg_type = 'warning';
+
+    // TRAINING REQUEST ACTIONS
+    } elseif ($action === 'update_training_request') {
+        $class_id            = intval($_POST['class_id']);
+        $title               = mysqli_real_escape_string($conn, $_POST['title'] ?? '');
+        $assigned_trainer_id = !empty($_POST['assigned_trainer_id']) ? intval($_POST['assigned_trainer_id']) : "NULL";
+        $preferred_date      = !empty($_POST['preferred_date']) ? "'" . mysqli_real_escape_string($conn, $_POST['preferred_date']) . "'" : "NULL";
+        $preferred_time      = !empty($_POST['preferred_time']) ? "'" . mysqli_real_escape_string($conn, $_POST['preferred_time']) . "'" : "NULL";
+        $participants        = intval($_POST['participants'] ?? 0);
+        $duration_hours      = intval($_POST['duration_hours'] ?? 0);
+        $amount              = floatval($_POST['amount'] ?? 0);
+        $class_status        = mysqli_real_escape_string($conn, $_POST['class_status'] ?? 'pending');
+
+        $sql = "UPDATE udemy_corp_online_classes SET 
+            title='$title', assigned_trainer_id=$assigned_trainer_id, preferred_date=$preferred_date, 
+            preferred_time=$preferred_time, participants='$participants', duration_hours='$duration_hours', 
+            amount='$amount', class_status='$class_status' 
+            WHERE id='$class_id'";
+        if (mysqli_query($conn, $sql)) {
+            $msg = "Training request updated successfully!";
+        } else {
+            $msg = "Error updating training request: " . mysqli_error($conn);
+            $msg_type = 'warning';
+        }
+    } elseif ($action === 'delete_training_request') {
+        $class_id = intval($_POST['class_id']);
+        mysqli_query($conn, "DELETE FROM udemy_corp_online_classes WHERE id=$class_id");
+        $msg = "Training request deleted successfully.";
+        $msg_type = 'warning';
+
+    // LIVE SESSION ACTIONS
+    } elseif ($action === 'update_session') {
+        $session_id          = intval($_POST['session_id']);
+        $title               = mysqli_real_escape_string($conn, $_POST['title'] ?? '');
+        $skills_required     = mysqli_real_escape_string($conn, $_POST['skills_required'] ?? '');
+        $mode                = mysqli_real_escape_string($conn, $_POST['mode'] ?? 'Online');
+        $preferred_date      = !empty($_POST['preferred_date']) ? "'" . mysqli_real_escape_string($conn, $_POST['preferred_date']) . "'" : "NULL";
+        $preferred_time      = !empty($_POST['preferred_time']) ? "'" . mysqli_real_escape_string($conn, $_POST['preferred_time']) . "'" : "NULL";
+        $duration_hours      = intval($_POST['duration_hours'] ?? 0);
+        $assigned_trainer_id = !empty($_POST['assigned_trainer_id']) ? intval($_POST['assigned_trainer_id']) : "NULL";
+        $amount              = floatval($_POST['amount'] ?? 0);
+        $class_status        = mysqli_real_escape_string($conn, $_POST['class_status'] ?? 'pending');
+
+        $sql = "UPDATE udemy_student_training SET 
+            title='$title', skills_required='$skills_required', mode='$mode', 
+            preferred_date=$preferred_date, preferred_time=$preferred_time, duration_hours='$duration_hours', 
+            assigned_trainer_id=$assigned_trainer_id, amount='$amount', class_status='$class_status' 
+            WHERE id=$session_id";
+        if (mysqli_query($conn, $sql)) {
+            $msg = "Live session updated successfully!";
+        } else {
+            $msg = "Error updating session: " . mysqli_error($conn);
+            $msg_type = 'warning';
+        }
+    } elseif ($action === 'delete_session') {
+        $session_id = intval($_POST['session_id']);
+        mysqli_query($conn, "DELETE FROM udemy_student_training WHERE id=$session_id");
+        $msg = "Live session deleted successfully.";
+        $msg_type = 'warning';
+
+    // OTHER MODULE ACTIONS
     } elseif ($action === 'approve_course') {
         $cid = intval($_POST['course_id']);
         mysqli_query($conn, "UPDATE udemy_courses SET status='approved' WHERE id=$cid");
@@ -61,28 +488,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// ─── Ensure Support Tables Exist ─────────────────────────────────────────────
-mysqli_query($conn, "CREATE TABLE IF NOT EXISTS udemy_notifications (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    title VARCHAR(255) NOT NULL,
-    body TEXT NOT NULL,
-    target_role VARCHAR(50) DEFAULT 'all',
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-
-mysqli_query($conn, "CREATE TABLE IF NOT EXISTS udemy_certificates (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    user_id INT NOT NULL,
-    course_name VARCHAR(255) NOT NULL,
-    grade VARCHAR(20) DEFAULT 'Pass',
-    issued_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-
 // ─── Safely ensure status columns exist in pre-existing tables ────────────────
 $res_courses = mysqli_query($conn, "SHOW COLUMNS FROM `udemy_courses` LIKE 'status'");
 if ($res_courses && mysqli_num_rows($res_courses) == 0) {
     mysqli_query($conn, "ALTER TABLE `udemy_courses` ADD COLUMN `status` VARCHAR(50) DEFAULT 'pending'");
-    // Auto-approve existing seeded courses so they are active
     mysqli_query($conn, "UPDATE `udemy_courses` SET `status` = 'approved'");
 }
 
@@ -91,255 +500,25 @@ if ($res_users && mysqli_num_rows($res_users) == 0) {
     mysqli_query($conn, "ALTER TABLE `udemy_users` ADD COLUMN `status` VARCHAR(20) DEFAULT 'active'");
 }
 
-// ─── Ensure udemy_training_opportunities has all required columns ─────────────
-mysqli_query($conn, "CREATE TABLE IF NOT EXISTS `udemy_training_opportunities` (
-    `id` INT AUTO_INCREMENT PRIMARY KEY,
-    `company_name` VARCHAR(255) NOT NULL DEFAULT '',
-    `title` VARCHAR(255) NOT NULL DEFAULT '',
-    `tags` VARCHAR(255) DEFAULT '',
-    `mode` VARCHAR(100) DEFAULT 'Online',
-    `participants` INT DEFAULT 20,
-    `duration` VARCHAR(100) DEFAULT '4 Weeks',
-    `budget` INT DEFAULT 0,
-    `deadline` DATE DEFAULT NULL,
-    `status` VARCHAR(50) DEFAULT 'matching',
-    `assigned_trainer_id` INT DEFAULT NULL,
-    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-
-// Add missing columns to existing tables
-$opp_cols = ['deadline' => "ADD COLUMN `deadline` DATE DEFAULT NULL",
-             'assigned_trainer_id' => "ADD COLUMN `assigned_trainer_id` INT DEFAULT NULL",
-             'tags' => "ADD COLUMN `tags` VARCHAR(255) DEFAULT ''",
-             'participants' => "ADD COLUMN `participants` INT DEFAULT 20",
-             'duration' => "ADD COLUMN `duration` VARCHAR(100) DEFAULT '4 Weeks'",
-             'company_name' => "ADD COLUMN `company_name` VARCHAR(255) DEFAULT ''"];
-foreach ($opp_cols as $col => $ddl) {
-    $chk = mysqli_query($conn, "SHOW COLUMNS FROM `udemy_training_opportunities` LIKE '$col'");
-    if ($chk && mysqli_num_rows($chk) == 0) {
-        mysqli_query($conn, "ALTER TABLE `udemy_training_opportunities` $ddl");
-    }
-}
-
 // ─── Automated Actions Engine ──────────────────────────────────────────────────
-// This engine runs automatically on page load to eliminate manual admin labor,
-// responding automatically to user actions (student, corporate, trainer, faculty).
-
-//trainer verify or pending or reject
-
 if(isset($_POST['action']) && $_POST['action']=="change_trainer_status"){
-
     $trainer_id = (int)$_POST['trainer_id'];
     $status = (int)$_POST['status'];
-
-    mysqli_query($conn,"
-        UPDATE udemy_trainer_profiles
-        SET is_verified='$status'
-        WHERE id='$trainer_id'
-    ");
-
+    mysqli_query($conn,"UPDATE udemy_trainer_profiles SET is_verified='$status' WHERE id='$trainer_id'");
     header("Location: udemy_admin.php#trainers");
     exit();
 }
 
-// 1. Auto-approve pending Trainers & Faculty profiles
+// Auto-approve pending Trainers & Faculty profiles
 $pending_t_q = mysqli_query($conn, "SELECT tp.id, tp.user_id, u.name FROM udemy_trainer_profiles tp JOIN udemy_users u ON u.id=tp.user_id WHERE tp.is_verified=0");
 if ($pending_t_q && mysqli_num_rows($pending_t_q) > 0) {
     while ($t = mysqli_fetch_assoc($pending_t_q)) {
         $tp_id = intval($t['id']);
         $u_id = intval($t['user_id']);
         $name = mysqli_real_escape_string($conn, $t['name']);
-        
         mysqli_query($conn, "UPDATE udemy_trainer_profiles SET is_verified=1 WHERE id=$tp_id");
         mysqli_query($conn, "INSERT INTO udemy_auto_actions_log (action_type, target_table, target_id, description) 
             VALUES ('trainer_auto_approve', 'udemy_trainer_profiles', $tp_id, 'Auto-verified faculty/trainer profile for $name (User ID: $u_id)')");
-    }
-}
-
-// 2. Auto-approve pending Course submissions
-$pending_c_q = mysqli_query($conn, "SELECT c.id, c.title, c.instructor_id, u.name AS instructor_name FROM udemy_courses c JOIN udemy_users u ON u.id=c.instructor_id WHERE c.status='pending'");
-if ($pending_c_q && mysqli_num_rows($pending_c_q) > 0) {
-    while ($c = mysqli_fetch_assoc($pending_c_q)) {
-        $c_id = intval($c['id']);
-        $title = mysqli_real_escape_string($conn, $c['title']);
-        $ins_name = mysqli_real_escape_string($conn, $c['instructor_name']);
-        
-        mysqli_query($conn, "UPDATE udemy_courses SET status='approved' WHERE id=$c_id");
-        mysqli_query($conn, "INSERT INTO udemy_auto_actions_log (action_type, target_table, target_id, description) 
-            VALUES ('course_auto_approve', 'udemy_courses', $c_id, 'Auto-approved course \"$title\" submitted by $ins_name')");
-    }
-}
-
-// 3. Auto-assign Trainer to Corporate Online Classes (if pending/unassigned)
-$unassigned_classes_q = mysqli_query($conn, "SELECT oc.id, oc.title, oc.skills_required, oc.user_id FROM udemy_corp_online_classes oc WHERE oc.assigned_trainer_id IS NULL AND oc.class_status='pending'");
-if ($unassigned_classes_q && mysqli_num_rows($unassigned_classes_q) > 0) {
-    while ($cls = mysqli_fetch_assoc($unassigned_classes_q)) {
-        $cls_id = intval($cls['id']);
-        $cls_title = mysqli_real_escape_string($conn, $cls['title']);
-        $skills = $cls['skills_required'];
-        
-        // Find best matching verified trainer
-        $skills_arr = array_map('trim', explode(',', $skills));
-        $like_parts = [];
-        foreach ($skills_arr as $sk) {
-            if (empty(trim($sk))) continue;
-            $sk = mysqli_real_escape_string($conn, trim($sk));
-            $like_parts[] = "tp.skills LIKE '%$sk%'";
-        }
-        
-        $trainer_match_q = null;
-        if (!empty($like_parts)) {
-            $skill_match = implode(' OR ', $like_parts);
-            $trainer_match_q = mysqli_query($conn, "SELECT tp.user_id, u.name,
-                (SELECT COALESCE(AVG(rating), 5.0) FROM udemy_trainer_feedback WHERE trainer_id=tp.user_id) AS avg_rating,
-                (" . implode('+', array_map(fn($sk) => "(tp.skills LIKE '%" . mysqli_real_escape_string($conn, trim($sk)) . "%')", $skills_arr)) . ") AS skill_score
-                FROM udemy_trainer_profiles tp
-                JOIN udemy_users u ON u.id=tp.user_id
-                WHERE tp.is_verified=1 AND ($skill_match)
-                ORDER BY skill_score DESC, avg_rating DESC
-                LIMIT 1");
-        }
-            
-        if ($trainer_match_q && mysqli_num_rows($trainer_match_q) > 0) {
-            $best_trainer = mysqli_fetch_assoc($trainer_match_q);
-            $trainer_id = intval($best_trainer['user_id']);
-            $trainer_name = mysqli_real_escape_string($conn, $best_trainer['name']);
-            
-            mysqli_query($conn, "UPDATE udemy_corp_online_classes SET assigned_trainer_id=$trainer_id, trainer_assigned_at=NOW(), class_status='trainer_assigned' WHERE id=$cls_id");
-            mysqli_query($conn, "INSERT INTO udemy_auto_actions_log (action_type, target_table, target_id, description) 
-                VALUES ('class_auto_assign', 'udemy_corp_online_classes', $cls_id, 'Auto-assigned trainer $trainer_name (ID: $trainer_id) to class \"$cls_title\" based on skills match')");
-        } else {
-            // Fallback: assign any verified trainer if no skill match but user requested online class
-            $fallback_q = mysqli_query($conn, "SELECT tp.user_id, u.name FROM udemy_trainer_profiles tp JOIN udemy_users u ON u.id=tp.user_id WHERE tp.is_verified=1 LIMIT 1");
-            if ($fallback_q && mysqli_num_rows($fallback_q) > 0) {
-                $f_trainer = mysqli_fetch_assoc($fallback_q);
-                $trainer_id = intval($f_trainer['user_id']);
-                $trainer_name = mysqli_real_escape_string($conn, $f_trainer['name']);
-                mysqli_query($conn, "UPDATE udemy_corp_online_classes SET assigned_trainer_id=$trainer_id, trainer_assigned_at=NOW(), class_status='trainer_assigned' WHERE id=$cls_id");
-                mysqli_query($conn, "INSERT INTO udemy_auto_actions_log (action_type, target_table, target_id, description) 
-                    VALUES ('class_auto_assign_fallback', 'udemy_corp_online_classes', $cls_id, 'Auto-assigned fallback trainer $trainer_name (ID: $trainer_id) to class \"$cls_title\"')");
-            }
-        }
-    }
-}
-
-// 4. Auto-assign Trainer to Corporate Training Opportunities (from landing page requests)
-$unassigned_opps_q = mysqli_query($conn, "SELECT o.id, o.title, o.tags, o.company_name FROM udemy_training_opportunities o WHERE o.assigned_trainer_id IS NULL AND o.status='matching'");
-if ($unassigned_opps_q && mysqli_num_rows($unassigned_opps_q) > 0) {
-    while ($opp = mysqli_fetch_assoc($unassigned_opps_q)) {
-        $opp_id = intval($opp['id']);
-        $opp_title = mysqli_real_escape_string($conn, $opp['title']);
-        $tags = $opp['tags'];
-        $company_name = mysqli_real_escape_string($conn, $opp['company_name']);
-        
-        // Find best matching verified trainer
-        $tags_arr = array_map('trim', explode(',', $tags));
-        $like_parts = [];
-        foreach ($tags_arr as $tg) {
-            if (empty(trim($tg))) continue;
-            $tg = mysqli_real_escape_string($conn, trim($tg));
-            $like_parts[] = "tp.skills LIKE '%$tg%'";
-        }
-        
-        $trainer_match_q = null;
-        if (!empty($like_parts)) {
-            $tag_match = implode(' OR ', $like_parts);
-            $trainer_match_q = mysqli_query($conn, "SELECT tp.user_id, u.name FROM udemy_trainer_profiles tp JOIN udemy_users u ON u.id=tp.user_id WHERE tp.is_verified=1 AND ($tag_match) LIMIT 1");
-        }
-        
-        if ($trainer_match_q && mysqli_num_rows($trainer_match_q) > 0) {
-            $best_trainer = mysqli_fetch_assoc($trainer_match_q);
-            $trainer_id = intval($best_trainer['user_id']);
-            $trainer_name = mysqli_real_escape_string($conn, $best_trainer['name']);
-        } else {
-            // Fallback
-            $fallback_q = mysqli_query($conn, "SELECT tp.user_id, u.name FROM udemy_trainer_profiles tp JOIN udemy_users u ON u.id=tp.user_id WHERE tp.is_verified=1 LIMIT 1");
-            if ($fallback_q && mysqli_num_rows($fallback_q) > 0) {
-                $f_trainer = mysqli_fetch_assoc($fallback_q);
-                $trainer_id = intval($f_trainer['user_id']);
-                $trainer_name = mysqli_real_escape_string($conn, $f_trainer['name']);
-            } else {
-                $trainer_id = 0;
-            }
-        }
-        
-        if ($trainer_id > 0) {
-            mysqli_query($conn, "UPDATE udemy_training_opportunities SET assigned_trainer_id=$trainer_id, status='assigned' WHERE id=$opp_id");
-            
-            // Auto schedule a trainer session
-            mysqli_query($conn, "INSERT INTO udemy_training_sessions (opportunity_id, trainer_id, title, session_date, session_time, duration, mode, venue, meeting_link)
-                VALUES ($opp_id, $trainer_id, 'Corporate Training: $opp_title', DATE_ADD(CURDATE(), INTERVAL 7 DAY), '10:00:00', '2 Hours', 'Online', 'Zoom Video Call', 'https://zoom.us/j/mock-opp-$opp_id')");
-            
-            mysqli_query($conn, "INSERT INTO udemy_auto_actions_log (action_type, target_table, target_id, description) 
-                VALUES ('opp_auto_assign', 'udemy_training_opportunities', $opp_id, 'Auto-assigned trainer $trainer_name (ID: $trainer_id) to training program \"$opp_title\" for $company_name')");
-        }
-    }
-}
-
-// 5. Auto-generate Zoom Details for Paid online classes
-$paid_no_zoom_q = mysqli_query($conn, "SELECT oc.id, oc.title, oc.user_id FROM udemy_corp_online_classes oc WHERE oc.payment_status='paid' AND oc.zoom_meeting_id=''");
-if ($paid_no_zoom_q && mysqli_num_rows($paid_no_zoom_q) > 0) {
-    while ($cls = mysqli_fetch_assoc($paid_no_zoom_q)) {
-        $cls_id = intval($cls['id']);
-        $cls_title = mysqli_real_escape_string($conn, $cls['title']);
-        
-        $zoom_id   = rand(100,999) . '-' . rand(1000,9999) . '-' . rand(1000,9999);
-        $zoom_pass = strtoupper(substr(md5(rand()), 0, 6));
-        $zoom_link = "https://zoom.us/j/" . str_replace('-', '', $zoom_id) . "?pwd=" . $zoom_pass;
-        
-        mysqli_query($conn, "UPDATE udemy_corp_online_classes SET zoom_meeting_id='$zoom_id', zoom_passcode='$zoom_pass', zoom_link='$zoom_link', class_status='scheduled' WHERE id=$cls_id");
-        
-        mysqli_query($conn, "INSERT INTO udemy_auto_actions_log (action_type, target_table, target_id, description) 
-            VALUES ('zoom_auto_generate', 'udemy_corp_online_classes', $cls_id, 'Auto-generated Zoom Meeting ID $zoom_id and passcode for paid class \"$cls_title\"')");
-    }
-}
-
-// 6. Auto-grade Student Submissions and issue Certificates
-$pending_subs_q = mysqli_query($conn, "SELECT s.id, s.assessment_id, s.student_name, s.score, a.title AS assessment_title, a.passing_score 
-    FROM udemy_student_submissions s 
-    JOIN udemy_assessments a ON s.assessment_id = a.id 
-    WHERE s.status='pending' OR s.is_certified=0");
-if ($pending_subs_q && mysqli_num_rows($pending_subs_q) > 0) {
-    while ($sub = mysqli_fetch_assoc($pending_subs_q)) {
-        $sub_id = intval($sub['id']);
-        $score = intval($sub['score']);
-        $passing = intval($sub['passing_score']);
-        $std_name = mysqli_real_escape_string($conn, $sub['student_name']);
-        $a_title = mysqli_real_escape_string($conn, $sub['assessment_title']);
-        
-        if ($score >= $passing) {
-            // Find student user id
-            $u_q = mysqli_query($conn, "SELECT id FROM udemy_users WHERE name='$std_name' LIMIT 1");
-            $u_id = 0;
-            if ($u_q && mysqli_num_rows($u_q) > 0) {
-                $u_id = intval(mysqli_fetch_assoc($u_q)['id']);
-            }
-            
-            if ($u_id > 0) {
-                // Update submission status to approved and certified
-                mysqli_query($conn, "UPDATE udemy_student_submissions SET status='approved', is_certified=1 WHERE id=$sub_id");
-                
-                // Determine grade
-                $grade = 'Pass';
-                if ($score >= 90) $grade = 'Excellent';
-                elseif ($score >= 80) $grade = 'Distinction';
-                elseif ($score >= 70) $grade = 'Merit';
-                
-                // Issue certificate
-                mysqli_query($conn, "INSERT INTO udemy_certificates (user_id, course_name, grade, issued_at) VALUES ($u_id, '$a_title', '$grade', NOW())");
-                mysqli_query($conn, "INSERT INTO udemy_auto_actions_log (action_type, target_table, target_id, description) 
-                    VALUES ('certificate_auto_issue', 'udemy_certificates', mysqli_insert_id($conn), 'Auto-issued $grade certificate to student $std_name (User ID: $u_id) for passing assessment \"$a_title\"')");
-            } else {
-                mysqli_query($conn, "UPDATE udemy_student_submissions SET status='approved', is_certified=1 WHERE id=$sub_id");
-                mysqli_query($conn, "INSERT INTO udemy_auto_actions_log (action_type, target_table, target_id, description) 
-                    VALUES ('submission_graded', 'udemy_student_submissions', $sub_id, 'Graded submission for $std_name - score $score (Passed, but user profile not found for certificate)')");
-            }
-        } else {
-            // Failed
-            mysqli_query($conn, "UPDATE udemy_student_submissions SET status='rejected' WHERE id=$sub_id");
-            mysqli_query($conn, "INSERT INTO udemy_auto_actions_log (action_type, target_table, target_id, description) 
-                VALUES ('submission_graded_failed', 'udemy_student_submissions', $sub_id, 'Graded submission for $std_name - score $score (Failed, passing is $passing)')");
-        }
     }
 }
 
@@ -352,123 +531,136 @@ if ($auto_logs_q) {
     }
 }
 
+// Fetch Edit Trainer Data if requested
+$edit_trainer_data = null;
+if (isset($_GET['edit_trainer_id'])) {
+    $et_id = intval($_GET['edit_trainer_id']);
+    $et_q = mysqli_query($conn, "SELECT tp.id AS training_id, tp.user_id, u.name, u.email, tp.college_name, tp.department, tp.experience_years, tp.skills 
+                                 FROM udemy_trainer_profiles tp 
+                                 INNER JOIN udemy_users u ON u.id = tp.user_id 
+                                 WHERE tp.id = $et_id");
+    if ($et_q && mysqli_num_rows($et_q) > 0) {
+        $edit_trainer_data = mysqli_fetch_assoc($et_q);
+    }
+}
+
+// Fetch Edit Student Data if requested
+$edit_student_data = null;
+if (isset($_GET['edit_student_id'])) {
+    $es_id = intval($_GET['edit_student_id']);
+    $es_q = mysqli_query($conn, "SELECT u.id AS user_id, u.name, u.email, t.id AS training_id, t.skills_required, t.mode, t.assigned_trainer_id 
+                                 FROM udemy_student_training t 
+                                 INNER JOIN udemy_users u ON u.id = t.user_id 
+                                 WHERE t.id = $es_id");
+    if ($es_q && mysqli_num_rows($es_q) > 0) {
+        $edit_student_data = mysqli_fetch_assoc($es_q);
+    }
+}
+
+// Fetch Edit Corporate Data if requested
+$edit_corporate_data = null;
+if (isset($_GET['edit_corporate_id'])) {
+    $ec_id = intval($_GET['edit_corporate_id']);
+    $ec_q = mysqli_query($conn, "SELECT c.user_id, c.email, c.company_name, c.industry, c.company_size, c.contact_person, c.phone, c.website, c.address, u.title, u.duration_hours, u.assigned_trainer_id, u.amount, u.preferred_date, u.class_status 
+                                 FROM udemy_corporate_profiles c 
+                                 LEFT JOIN udemy_corp_online_classes u ON u.user_id = c.user_id 
+                                 WHERE c.user_id = $ec_id");
+    if ($ec_q && mysqli_num_rows($ec_q) > 0) {
+        $edit_corporate_data = mysqli_fetch_assoc($ec_q);
+    }
+}
+
+// Fetch Edit Employee Data if requested
+$edit_employee_data = null;
+if (isset($_GET['edit_employee_id'])) {
+    $ee_id = intval($_GET['edit_employee_id']);
+    $ee_q = mysqli_query($conn, "SELECT * FROM udemy_employees WHERE id = $ee_id");
+    if ($ee_q && mysqli_num_rows($ee_q) > 0) {
+        $edit_employee_data = mysqli_fetch_assoc($ee_q);
+    }
+}
+
+// Fetch Edit Course Data if requested
+$edit_course_data = null;
+if (isset($_GET['edit_course_id'])) {
+    $ec_id = intval($_GET['edit_course_id']);
+    $ec_q = mysqli_query($conn, "SELECT c.id, c.title, c.level, c.category_id, c.price, c.rating, v.duration, v.sort_order, c.created_at, c.status, v.section_name, v.lesson_title, v.video_file, c.subtitle, c.description, cat.name AS category_name, u.name AS instructor_name 
+                                 FROM udemy_courses c 
+                                 LEFT JOIN udemy_course_videos v ON c.id = v.course_id 
+                                 LEFT JOIN udemy_categories cat ON c.category_id = cat.id 
+                                 LEFT JOIN udemy_users u ON c.instructor_id = u.id 
+                                 WHERE c.id = $ec_id");
+    if ($ec_q && mysqli_num_rows($ec_q) > 0) {
+        $edit_course_data = mysqli_fetch_assoc($ec_q);
+    }
+}
+
+// Fetch Edit Training Request Data if requested
+$edit_training_data = null;
+if (isset($_GET['edit_training_id'])) {
+    $et_id = intval($_GET['edit_training_id']);
+    $et_q = mysqli_query($conn, "SELECT u.id, u.user_id, c.company_name, u.title, u.assigned_trainer_id, u.preferred_date, u.preferred_time, u.participants, u.duration_hours, u.amount, u.class_status 
+                                 FROM udemy_corp_online_classes u 
+                                 LEFT JOIN udemy_corporate_profiles c ON u.user_id = c.user_id 
+                                 WHERE u.id = $et_id");
+    if ($et_q && mysqli_num_rows($et_q) > 0) {
+        $edit_training_data = mysqli_fetch_assoc($et_q);
+    }
+}
+
+// Fetch Edit Live Session Data if requested
+$edit_session_data = null;
+if (isset($_GET['edit_session_id'])) {
+    $es_id = intval($_GET['edit_session_id']);
+    $es_q = mysqli_query($conn, "SELECT st.*, s.name AS student_name, s.email 
+                                 FROM udemy_student_training st 
+                                 LEFT JOIN udemy_users s ON s.id = st.user_id 
+                                 WHERE st.id = $es_id");
+    if ($es_q && mysqli_num_rows($es_q) > 0) {
+        $edit_session_data = mysqli_fetch_assoc($es_q);
+    }
+}
+
 // ─── Fetch Data ───────────────────────────────────────────────────────────────
 $total_users      = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) c FROM udemy_users"))['c'] ?? 0;
 $total_students   = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) c FROM udemy_users WHERE role='student'"))['c'] ?? 0;
 $total_trainers   = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) c FROM udemy_trainer_profiles WHERE is_verified=1"))['c'] ?? 0;
 $pending_trainers = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) c FROM udemy_trainer_profiles WHERE is_verified=0"))['c'] ?? 0;
-$total_corporates = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) c FROM udemy_training_opportunities"))['c'] ?? 0;
+$total_corporates = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) c FROM udemy_corporate_profiles"))['c'] ?? 0;
 $total_courses    = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) c FROM udemy_courses"))['c'] ?? 0;
 $pending_courses  = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) c FROM udemy_courses WHERE status='pending'"))['c'] ?? 0;
 $total_sessions   = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) c FROM udemy_training_sessions"))['c'] ?? 0;
 $total_certs      = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) c FROM udemy_certificates"))['c'] ?? 0;
 $total_notifs     = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) c FROM udemy_notifications"))['c'] ?? 0;
+$total_employees  = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) c FROM udemy_employees"))['c'] ?? 0;
 
 $q = mysqli_query($conn, "SELECT tp.*, u.name, u.email FROM udemy_trainer_profiles tp LEFT JOIN udemy_users u ON u.id=tp.user_id ORDER BY tp.created_at DESC");
 $all_trainers = [];
 while ($r = mysqli_fetch_assoc($q)) $all_trainers[] = $r;
 
-$q = mysqli_query($conn, "SELECT u.id AS user_id,
-    u.name,
-    u.email,
-    u.created_at,
-    u.status,
-
-    t.id AS training_id,
-    t.skills_required,
-    t.mode,
-    t.assigned_trainer_id
-
-FROM udemy_users u
-
-LEFT JOIN udemy_student_training t
-ON u.id = t.user_id
-
-WHERE u.role='student'
-
-ORDER BY u.id DESC
-");
-
+$q = mysqli_query($conn, "SELECT u.id AS user_id, u.name, u.email, u.created_at, u.status, t.id AS training_id, t.skills_required, t.mode, t.assigned_trainer_id FROM udemy_users u LEFT JOIN udemy_student_training t ON u.id = t.user_id WHERE u.role='student' ORDER BY u.id DESC");
 $all_students = [];
+while($r = mysqli_fetch_assoc($q)){ $all_students[] = $r; }
 
-while($r = mysqli_fetch_assoc($q)){
-    $all_students[] = $r;
-}
-
-$q = mysqli_query($conn, "
-SELECT
-    c.user_id,
-    c.email,
-    c.company_name,
-    c.industry,
-    c.company_size,
-    c.contact_person,
-    c.phone,
-    c.website,
-    c.address,
-
-    u.id AS class_id,
-    u.title,
-    u.duration_hours,
-    u.assigned_trainer_id,
-    u.amount,
-    u.preferred_date,
-    u.class_status
-
-FROM udemy_corp_online_classes u
-INNER JOIN udemy_corporate_profiles c
-ON u.user_id = c.user_id
-
-ORDER BY u.id DESC
-");
-
+$q = mysqli_query($conn, "SELECT c.user_id, c.email, c.company_name, c.industry, c.company_size, c.contact_person, c.phone, c.website, c.address, u.id AS class_id, u.title, u.duration_hours, u.assigned_trainer_id, u.amount, u.preferred_date, u.class_status FROM udemy_corporate_profiles c LEFT JOIN udemy_corp_online_classes u ON u.user_id = c.user_id ORDER BY c.user_id DESC");
 $all_corp = [];
+while($r = mysqli_fetch_assoc($q)){ $all_corp[] = $r; }
 
-while($r = mysqli_fetch_assoc($q)){
-    $all_corp[] = $r;
-}
-$q = mysqli_query($conn, "
-SELECT
-    c.id,
-    c.title,
-    c.subtitle,
-    c.description,
-    v.video_file,
-    v.section_name,
-    v.lesson_title,
-    c.level,
-    c.price,
-    c.rating,
-    v.duration,
-    v.sort_order,
-    c.created_at,
-    c.status,
-    u.name AS instructor_name,
-    cat.name AS category_name
-
-FROM udemy_courses c
-
-LEFT JOIN udemy_course_videos v
-    ON c.id = v.course_id
-
-LEFT JOIN udemy_users u
-    ON c.instructor_id = u.id
-
-LEFT JOIN udemy_categories cat
-    ON c.category_id = cat.id
-
-ORDER BY c.created_at DESC;
-");
-
+$q = mysqli_query($conn, "SELECT c.id, c.title, c.subtitle, c.description, v.video_file, v.section_name, v.lesson_title, c.level, c.price, c.rating, v.duration, v.sort_order, c.created_at, c.status, u.name AS instructor_name, cat.name AS category_name FROM udemy_courses c LEFT JOIN udemy_course_videos v ON c.id = v.course_id LEFT JOIN udemy_users u ON c.instructor_id = u.id LEFT JOIN udemy_categories cat ON c.category_id = cat.id ORDER BY c.created_at DESC");
 $all_courses = [];
+while($r = mysqli_fetch_assoc($q)){ $all_courses[] = $r; }
 
-while($r = mysqli_fetch_assoc($q)){
-    $all_courses[] = $r;
-}
+$q = mysqli_query($conn, "SELECT * FROM udemy_categories ORDER BY name");
+$all_categories = [];
+while($r = mysqli_fetch_assoc($q)){ $all_categories[] = $r; }
 
-$q = mysqli_query($conn, "SELECT ts.*, u.name as trainer_name FROM udemy_training_sessions ts LEFT JOIN udemy_users u ON u.id=ts.trainer_id ORDER BY ts.session_date DESC");
+$q = mysqli_query($conn, "SELECT ts.*, u.name as company_name FROM udemy_corp_online_classes ts LEFT JOIN udemy_users u ON u.id=ts.user_id ORDER BY ts.preferred_date DESC");
+$all_corp_online = [];
+while ($r = mysqli_fetch_assoc($q)) $all_corp_online[] = $r;
+
+$q = mysqli_query($conn, "SELECT st.*, s.name AS student_name, s.email, t.name AS trainer_name FROM udemy_student_training st LEFT JOIN udemy_users s ON s.id = st.user_id LEFT JOIN udemy_users t ON t.id = st.assigned_trainer_id ORDER BY st.preferred_date DESC");
 $all_sessions = [];
-while ($r = mysqli_fetch_assoc($q)) $all_sessions[] = $r;
+while ($r = mysqli_fetch_assoc($q)) { $all_sessions[] = $r; }
 
 $q = mysqli_query($conn, "SELECT cert.*, u.name, u.email FROM udemy_certificates cert LEFT JOIN udemy_users u ON u.id=cert.user_id ORDER BY cert.issued_at DESC");
 $all_certs = [];
@@ -478,9 +670,9 @@ $q = mysqli_query($conn, "SELECT * FROM udemy_notifications ORDER BY created_at 
 $all_notifs = [];
 while ($r = mysqli_fetch_assoc($q)) $all_notifs[] = $r;
 
-$q = mysqli_query($conn, "SELECT tp.id, u.name FROM udemy_trainer_profiles tp JOIN udemy_users u ON u.id=tp.user_id WHERE tp.is_verified=1");
-$verified_trainers = [];
-while ($r = mysqli_fetch_assoc($q)) $verified_trainers[] = $r;
+$q = mysqli_query($conn, "SELECT * FROM udemy_employees ORDER BY id DESC");
+$all_employees = [];
+while ($r = mysqli_fetch_assoc($q)) $all_employees[] = $r;
 
 $q = mysqli_query($conn, "SELECT id, name, email FROM udemy_users ORDER BY name");
 $all_users = [];
@@ -492,7 +684,6 @@ while ($r = mysqli_fetch_assoc($q)) $all_users[] = $r;
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
 <title>Admin Command Center – EduConnect</title>
-<meta name="description" content="Central admin dashboard for managing trainers, students, courses, certificates and notifications."/>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
@@ -534,6 +725,9 @@ body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-h
 .sb-item.active{color:var(--accent);background:rgba(108,99,255,.12);border-left-color:var(--accent)}
 .sb-item i{width:17px;text-align:center}
 .sb-badge{margin-left:auto;background:#ff6b6b;color:#fff;font-size:.62rem;padding:2px 7px;border-radius:30px;font-weight:700}
+.sb-submenu{display:none;margin-left:18px;}
+.sb-submenu .sb-item{padding:8px 15px;font-size:13px;}
+.rotate{transform:rotate(180deg);transition:.3s;}
 
 /* MAIN */
 .main{flex:1;padding:30px;overflow-x:hidden}
@@ -605,165 +799,21 @@ tr:hover td{background:rgba(108,99,255,.03)}
 .fg textarea{resize:vertical;min-height:90px}
 .ffoot{margin-top:18px;display:flex;gap:10px;justify-content:flex-end}
 
-/* BAR */
-.bar-row{display:flex;align-items:center;gap:11px;margin-bottom:11px}
-.bar-lbl{width:130px;font-size:.78rem;color:var(--muted)}
-.bar-track{flex:1;height:7px;background:var(--border);border-radius:30px;overflow:hidden}
-.bar-fill{height:100%;border-radius:30px;transition:width 1s ease}
-.bar-v{font-size:.76rem;font-weight:700;color:var(--text);width:36px;text-align:right}
+/* STATUS SELECT */
+.status-select{width:120px;padding:6px 10px;border-radius:8px;background:#1f2937;color:#fff;border:1px solid #444;cursor:pointer;}
+.status-select:hover{border-color:#6366f1;}
+.status-select:focus{outline:none;}
 
-/* GRID ANALYTICS */
-.ag{display:grid;grid-template-columns:2fr 1fr;gap:20px}
-@media(max-width:880px){.ag{grid-template-columns:1fr}}
+.btn-add-trainer{display:inline-flex;align-items:center;gap:10px;padding:10px 20px;background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;text-decoration:none;font-size:14px;font-weight:600;border-radius:10px;transition:all .3s ease;cursor:pointer;border:none;}
+.btn-add-trainer:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(79,70,229,0.3);color:#fff;}
 
-/* TIMELINE */
-.tl-item{display:flex;gap:14px;margin-bottom:16px}
-.tl-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0;margin-top:4px}
-.tl-head{font-size:.84rem;font-weight:600;color:var(--white);margin-bottom:2px}
-.tl-sub{font-size:.74rem;color:var(--muted)}
-.tl-sub a{color:var(--accent)}
-
-/* NOTIF */
-.ni{display:flex;gap:12px;padding:13px 0;border-bottom:1px solid var(--border)}
-.ni:last-child{border-bottom:none}
-.ni-ico{width:34px;height:34px;border-radius:50%;background:rgba(108,99,255,.14);display:flex;align-items:center;justify-content:center;font-size:.88rem;color:var(--accent);flex-shrink:0}
-.ni-t{font-size:.86rem;font-weight:600;color:var(--white);margin-bottom:2px}
-.ni-m{font-size:.73rem;color:var(--muted)}
-
-/* MODE PILLS */
-.mp{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:30px;font-size:.7rem;font-weight:600}
-.mp-on{background:rgba(67,233,123,.1);color:#43e97b}
-.mp-ph{background:rgba(0,198,255,.1);color:#00c6ff}
-.mp-od{background:rgba(247,151,30,.1);color:#f7971e}
-
-/*STATUS HEADER */
-.status-select{
-    width:120px;
-    padding:6px 10px;
-    border-radius:8px;
-    background:#1f2937;
-    color:#fff;
-    border:1px solid #444;
-    cursor:pointer;
-}
-
-.status-select:hover{
-    border-color:#6366f1;
-}
-
-.status-select:focus{
-    outline:none;
-}
-
-.btn-add-trainer{
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    padding: 12px 22px;
-    background: linear-gradient(135deg,#4f46e5,#7c3aed);
-    color: #fff;
-    text-decoration: none;
-    font-size: 15px;
-    font-weight: 600;
-    border-radius: 12px;
-    box-shadow: 0 8px 20px rgba(79,70,229,0.25);
-    transition: all .35s ease;
-    position: relative;
-    overflow: hidden;
-}
-
-.btn-add-trainer i{
-    font-size: 18px;
-    transition: transform .35s ease;
-}
-
-.btn-add-trainer::before{
-    content: "";
-    position: absolute;
-    top: 0;
-    left: -100%;
-    width: 100%;
-    height: 100%;
-    background: rgba(255,255,255,0.18);
-    transform: skewX(-25deg);
-    transition: .5s;
-}
-
-.btn-add-trainer:hover::before{
-    left: 120%;
-}
-
-.btn-add-trainer:hover{
-    transform: translateY(-3px);
-    box-shadow: 0 12px 25px rgba(79,70,229,0.35);
-    background: linear-gradient(135deg,#4338ca,#6d28d9);
-}
-
-.btn-add-trainer:hover i{
-    transform: rotate(-10deg) scale(1.15);
-}
-
-.btn-add-trainer:active{
-    transform: scale(.96);
-}
-/*edit & delete trainer */
-
-.glass{
-    width:42px;
-    height:42px;
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    border-radius:12px;
-    background:rgba(255,255,255,.08);
-    border:1px solid rgba(255,255,255,.15);
-    color:white;
-    text-decoration:none;
-    transition:.3s;
-}
-
-.glass:hover{
-    transform:scale(1.1);
-}
-
-.edit:hover{
-    background:#2563eb;
-}
-
-.delete:hover{
-    background:#dc2626;
-}
-/*edit delete student*/
-.action-icon{
-    width:38px;
-    height:38px;
-    border-radius:10px;
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    text-decoration:none;
-    transition:.3s;
-    color:#fff;
-    font-size:15px;
-}
-
-.action-icon.edit{
-    background:#2563eb;
-}
-
-.action-icon.edit:hover{
-    background:#1d4ed8;
-    transform:translateY(-2px);
-}
-
-.action-icon.delete{
-    background:#dc2626;
-}
-
-.action-icon.delete:hover{
-    background:#b91c1c;
-    transform:translateY(-2px);
-}
+.action-icon{width:36px;height:36px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;transition:.3s;color:#fff;font-size:14px;border:none;cursor:pointer;}
+.action-icon.edit{background:#2563eb;}
+.action-icon.edit:hover{background:#1d4ed8;transform:translateY(-2px);}
+.action-icon.video{background:#7c3aed;}
+.action-icon.video:hover{background:#6d28d9;transform:translateY(-2px);}
+.action-icon.delete{background:#dc2626;}
+.action-icon.delete:hover{background:#b91c1c;transform:translateY(-2px);}
 
 /* SEARCH */
 .srch{position:relative}
@@ -806,6 +856,20 @@ tr:hover td{background:rgba(108,99,255,.03)}
   <a class="sb-item" onclick="switchTab('students')" href="#students"><i class="fas fa-user-graduate"></i> Students</a>
   <a class="sb-item" onclick="switchTab('corporate')" href="#corporate"><i class="fas fa-building"></i> Corporate Clients</a>
 
+  <!-- EMPLOYEE DROPDOWN -->
+  <!-- <a class="sb-item" href="#" onclick="toggleEmployeeMenu(event)">
+      <span><i class="fa fa-users"></i> Employee</span>
+      <i class="fa fa-chevron-down" id="employeeArrow"></i>
+  </a> -->
+  <!-- <div id="employeeMenu" class="sb-submenu"> -->
+      <!-- <a class="sb-item sub-item" onclick="switchTab('emp_add')" href="#emp_add">
+          <i class="fa fa-user-plus"></i> Add Employee
+      </a> -->
+      <a class="sb-item" onclick="switchTab('emp_list')" href="#emp_list">
+          <i class="fa fa-users"></i> Employee
+      </a>
+  <!-- </div> -->
+
   <div class="sb-label">Content</div>
   <a class="sb-item" onclick="switchTab('courses')" href="#courses"><i class="fas fa-book-open"></i> Courses
     <?php if($pending_courses>0): ?><span class="sb-badge"><?=$pending_courses?></span><?php endif; ?>
@@ -840,7 +904,7 @@ tr:hover td{background:rgba(108,99,255,.03)}
       ['Total Courses','#a855f7','fas fa-book-open',$total_courses,$pending_courses.' pending'],
       ['Sessions','#ff6b6b','fas fa-satellite-dish',$total_sessions,'All sessions'],
       ['Certificates','#43e97b','fas fa-certificate',$total_certs,'Issued'],
-      ['Notifications','#00c6ff','fas fa-bell',$total_notifs,'Broadcast'],
+      ['Employees','#00c6ff','fas fa-users-gear',$total_employees,'Staff members'],
     ];
     foreach($cards as [$lbl,$clr,$ico,$val,$sub]): ?>
     <div class="scard">
@@ -852,52 +916,6 @@ tr:hover td{background:rgba(108,99,255,.03)}
     </div>
     <?php endforeach; ?>
   </div>
-
-  <div class="ag">
-    <div class="dc">
-      <div class="dc-head"><div><h3>Platform Distribution</h3><p>User and content breakdown</p></div></div>
-      <div style="padding:22px">
-        <?php
-        $max = max($total_users, 1);
-        $bars = [
-          ['Students',$total_students,'#6c63ff'],
-          ['Verified Trainers',$total_trainers,'#43e97b'],
-          ['Pending Trainers',$pending_trainers,'#f7971e'],
-          ['Approved Courses',$total_courses-$pending_courses,'#00c6ff'],
-          ['Pending Courses',$pending_courses,'#ff6b6b'],
-          ['Certificates',$total_certs,'#a855f7'],
-        ];
-        foreach($bars as $b):
-          $pct = $max > 0 ? round(($b[1]/$max)*100) : 0;
-        ?>
-        <div class="bar-row">
-          <div class="bar-lbl"><?=$b[0]?></div>
-          <div class="bar-track"><div class="bar-fill" style="width:<?=$pct?>%;background:<?=$b[2]?>"></div></div>
-          <div class="bar-v"><?=$b[1]?></div>
-        </div>
-        <?php endforeach; ?>
-      </div>
-    </div>
-    <div class="dc">
-      <div class="dc-head"><div><h3>Action Needed</h3><p>Items requiring attention</p></div></div>
-      <div style="padding:18px">
-        <?php if($pending_trainers>0): ?>
-        <div class="tl-item"><div class="tl-dot" style="background:#f7971e"></div><div><div class="tl-head"><?=$pending_trainers?> Trainer(s) awaiting approval</div><div class="tl-sub"><a href="#trainers" onclick="switchTab('trainers')">Review →</a></div></div></div>
-        <?php endif; ?>
-        <?php if($pending_courses>0): ?>
-        <div class="tl-item"><div class="tl-dot" style="background:#ff6b6b"></div><div><div class="tl-head"><?=$pending_courses?> Course(s) pending</div><div class="tl-sub"><a href="#courses" onclick="switchTab('courses')">Review →</a></div></div></div>
-        <?php endif; ?>
-        <?php
-        $unassigned = count(array_filter($all_corp, fn($c)=>$c['status']==='matching'));
-        if($unassigned>0): ?>
-        <div class="tl-item"><div class="tl-dot" style="background:#00c6ff"></div><div><div class="tl-head"><?=$unassigned?> Unassigned request(s)</div><div class="tl-sub"><a href="#requests" onclick="switchTab('requests')">Assign →</a></div></div></div>
-        <?php endif; ?>
-        <?php if($pending_trainers===0 && $pending_courses===0 && $unassigned===0): ?>
-        <div class="tl-item"><div class="tl-dot" style="background:#43e97b"></div><div><div class="tl-head">All clear! No pending actions.</div><div class="tl-sub">Platform running smoothly.</div></div></div>
-        <?php endif; ?>
-      </div>
-    </div>
-  </div>
 </div>
 
 <!-- ═══ TAB 2: TRAINERS ═══ -->
@@ -906,31 +924,18 @@ tr:hover td{background:rgba(108,99,255,.03)}
   <div class="dc">
     <div class="dc-head">
       <div><h3>All Trainer Applications</h3><p><?=count($all_trainers)?> records</p></div>
-        <div style="display:flex;gap:12px;align-items:center;">
-
-        <a href="udemy_trainer_register.php" class="btn-add-trainer">
-            <i class="fa-solid fa-user-plus"></i> Add Trainer
-        </a>
-
-        <div class="srch">
-            <i class="fas fa-search"></i>
-            <input type="text" id="tsearch"
-                   placeholder="Search trainer..."
-                   onkeyup="filterTable('tsearch','ttable')">
-        </div>
-
+      <div style="display:flex;gap:12px;align-items:center;">
+        <button onclick="switchTab('trainer_add')" class="btn-add-trainer"><i class="fa-solid fa-user-plus"></i> Add Trainer</button>
+        <div class="srch"><i class="fas fa-search"></i><input type="text" id="tsearch" placeholder="Search trainer..." onkeyup="filterTable('tsearch','ttable')"></div>
+      </div>
     </div>
-        </div>
-
     <div class="tw">
       <table id="ttable">
         <thead><tr><th>#</th><th>Name</th><th>Email</th><th>College</th><th>Dept.</th><th>Exp.</th><th>Skills</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>
         <?php if(empty($all_trainers)): ?>
           <tr><td colspan="9" style="text-align:center;color:var(--muted);padding:28px">No trainer applications yet.</td></tr>
-        <?php else: foreach($all_trainers as $i=>$t):
-          $sb = match((int)$t['is_verified']){0=>'<span class="bx bx-o"><i class="fas fa-clock"></i> Pending</span>',1=>'<span class="bx bx-g"><i class="fas fa-check"></i> Verified</span>',2=>'<span class="bx bx-r"><i class="fas fa-times"></i> Rejected</span>',default=>'<span class="bx bx-gy">Unknown</span>'};
-        ?>
+        <?php else: foreach($all_trainers as $i=>$t): ?>
           <tr>
             <td><?=$i+1?></td>
             <td><strong><?=htmlspecialchars($t['name'])?></strong></td>
@@ -938,59 +943,99 @@ tr:hover td{background:rgba(108,99,255,.03)}
             <td><?=htmlspecialchars($t['college_name'])?></td>
             <td><?=htmlspecialchars($t['department'])?></td>
             <td><?=$t['experience_years']?> yrs</td>
-            <td style="max-width:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="<?=htmlspecialchars($t['skills'])?>"><?=htmlspecialchars(substr($t['skills'],0,40)).(strlen($t['skills'])>40?'â€¦':'')?></td>
-          
-          
+            <td style="max-width:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="<?=htmlspecialchars($t['skills'])?>"><?=htmlspecialchars(substr($t['skills'],0,40)).(strlen($t['skills'])>40?'…':'')?></td>
             <td>
-
-     <form method="POST">
-
-    <input type="hidden" name="action" value="change_trainer_status">
-
-    <input type="hidden" name="trainer_id" value="<?=$t['id']?>">
-
-    <select name="status"
-            onchange="this.form.submit()"
-            class="status-select">
-
-        <option value="0" <?=$t['is_verified']==0?'selected':'';?>>
-            Pending
-        </option>
-
-        <option value="1" <?=$t['is_verified']==1?'selected':'';?>>
-            Verified
-        </option>
-
-        <option value="2" <?=$t['is_verified']==2?'selected':'';?>>
-            Rejected
-        </option>
-
-    </select>
-
-    </form>
-
-</td>
-<td>
-<div class="action-buttons">
-<!-- Edit -->
-        <a href="trainer_edit.php?id=<?=$t['id']?>"class="action-icon edit">
-            <i class="fas fa-pen"></i>
-        </a>
-
-        <!-- Delete -->
-        <a href="trainer_delete.php?id=<?=$t['id']?>"
-           onclick="return confirm('Delete this student?')"
-           class="action-icon delete">
-            <i class="fas fa-trash"></i>
-        </a>
-
-
-</div>
-</td>
+              <form method="POST">
+                <input type="hidden" name="action" value="change_trainer_status">
+                <input type="hidden" name="trainer_id" value="<?=$t['id']?>">
+                <select name="status" onchange="this.form.submit()" class="status-select">
+                  <option value="0" <?=$t['is_verified']==0?'selected':'';?>>Pending</option>
+                  <option value="1" <?=$t['is_verified']==1?'selected':'';?>>Verified</option>
+                  <option value="2" <?=$t['is_verified']==2?'selected':'';?>>Rejected</option>
+                </select>
+              </form>
+            </td>
+            <td>
+              <div style="display:flex;gap:5px;">
+                <a href="udemy_admin.php?edit_trainer_id=<?=$t['id']?>#trainer_edit" onclick="switchTab('trainer_edit')" class="action-icon edit" title="Edit Trainer"><i class="fas fa-pen"></i></a>
+                <form method="POST" action="udemy_admin.php#trainers" style="display:inline;" onsubmit="return confirm('Delete this trainer profile?');">
+                  <input type="hidden" name="action" value="delete_trainer">
+                  <input type="hidden" name="trainer_id" value="<?=$t['id']?>">
+                  <button type="submit" class="action-icon delete" title="Delete Trainer"><i class="fas fa-trash"></i></button>
+                </form>
+              </div>
+            </td>
           </tr>
         <?php endforeach; endif; ?>
         </tbody>
       </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TAB: ADD TRAINER ═══ -->
+<div class="tab-panel" id="tab-trainer_add">
+  <div class="ptitle">
+    <h1><i class="fa-solid fa-user-plus" style="color:#43e97b"></i> Add New Trainer</h1>
+    <p>Register a new faculty or expert trainer profile.</p>
+  </div>
+  <div class="dc">
+    <div class="dc-head">
+      <div><h3>Trainer Registration Form</h3><p>Enter trainer account & profile details</p></div>
+      <button class="btn btn-info btn-sm" onclick="switchTab('trainers')"><i class="fa fa-list"></i> View Trainer List</button>
+    </div>
+    <div style="padding:22px">
+      <form method="POST" action="udemy_admin.php#trainers">
+        <input type="hidden" name="action" value="add_trainer">
+        <div class="fgrid">
+          <div class="fg"><label>Full Name *</label><input type="text" name="name" required placeholder="Dr. Jane Smith"></div>
+          <div class="fg"><label>Email Address *</label><input type="email" name="email" required placeholder="jane@college.edu"></div>
+          <div class="fg"><label>Password</label><input type="password" name="password" placeholder="Defaults to 123456 if empty"></div>
+          <div class="fg"><label>College / Institution Name</label><input type="text" name="college_name" placeholder="Stanford University"></div>
+          <div class="fg"><label>Department</label><input type="text" name="department" placeholder="Computer Science"></div>
+          <div class="fg"><label>Experience (Years)</label><input type="number" name="experience_years" placeholder="5"></div>
+          <div class="fg" style="grid-column: 1 / -1;"><label>Skills (comma separated)</label><textarea name="skills" placeholder="Python, Machine Learning, Data Science"></textarea></div>
+        </div>
+        <div class="ffoot">
+          <button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Save Trainer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TAB: EDIT TRAINER ═══ -->
+<div class="tab-panel" id="tab-trainer_edit">
+  <div class="ptitle">
+    <h1><i class="fas fa-pen" style="color:#2563eb"></i> Edit Trainer Profile</h1>
+    <p>Update trainer details and faculty credentials.</p>
+  </div>
+  <div class="dc">
+    <div class="dc-head">
+      <div><h3>Update Trainer Information</h3><p>Modify trainer details below</p></div>
+      <button class="btn btn-info btn-sm" onclick="switchTab('trainers')"><i class="fa fa-list"></i> Back to Trainers</button>
+    </div>
+    <div style="padding:22px">
+      <?php if($edit_trainer_data): ?>
+      <form method="POST" action="udemy_admin.php#trainers">
+        <input type="hidden" name="action" value="update_trainer">
+        <input type="hidden" name="trainer_id" value="<?=$edit_trainer_data['training_id']?>">
+        <input type="hidden" name="user_id" value="<?=$edit_trainer_data['user_id']?>">
+        <div class="fgrid">
+          <div class="fg"><label>Full Name *</label><input type="text" name="name" value="<?=htmlspecialchars($edit_trainer_data['name'])?>" required></div>
+          <div class="fg"><label>Email Address *</label><input type="email" name="email" value="<?=htmlspecialchars($edit_trainer_data['email'])?>" required></div>
+          <div class="fg"><label>College Name</label><input type="text" name="college_name" value="<?=htmlspecialchars($edit_trainer_data['college_name'])?>"></div>
+          <div class="fg"><label>Department</label><input type="text" name="department" value="<?=htmlspecialchars($edit_trainer_data['department'])?>"></div>
+          <div class="fg"><label>Experience (Years)</label><input type="number" name="experience_years" value="<?=$edit_trainer_data['experience_years']?>"></div>
+          <div class="fg" style="grid-column: 1 / -1;"><label>Skills</label><textarea name="skills"><?=htmlspecialchars($edit_trainer_data['skills'])?></textarea></div>
+        </div>
+        <div class="ffoot">
+          <button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Update Trainer</button>
+        </div>
+      </form>
+      <?php else: ?>
+        <p style="color:var(--muted)">No trainer selected for editing. Please click "Edit" on a trainer in the <a href="#trainers" onclick="switchTab('trainers')" style="color:var(--accent);text-decoration:underline;">Trainers List</a>.</p>
+      <?php endif; ?>
     </div>
   </div>
 </div>
@@ -1001,20 +1046,17 @@ tr:hover td{background:rgba(108,99,255,.03)}
   <div class="dc">
     <div class="dc-head">
       <div><h3>All Students</h3><p><?=count($all_students)?> learners</p></div>
-       <div style="display:flex;gap:12px;align-items:center;">
-
-       <a href="udemy_add_student.php" class="btn-add-trainer">
-            <i class="fa-solid fa-user-plus"></i> Add Student
-        </a>
-      <div class="srch"><i class="fas fa-search"></i><input type="text" id="ssearch" placeholder="Search student..." onkeyup="filterTable('ssearch','stable')"/></div>
+      <div style="display:flex;gap:12px;align-items:center;">
+        <button onclick="switchTab('student_add')" class="btn-add-trainer"><i class="fa-solid fa-user-plus"></i> Add Student</button>
+        <div class="srch"><i class="fas fa-search"></i><input type="text" id="ssearch" placeholder="Search student..." onkeyup="filterTable('ssearch','stable')"/></div>
+      </div>
     </div>
-        </div>
     <div class="tw">
       <table id="stable">
-        <thead><tr><th>#</th><th>Name</th><th>Email</th><th>Registered</th><th>Skill Required</th><th>Mode</th><th>Assigned_trainer_id</th><th>Status</th><th>Actions</th></tr></thead>
+        <thead><tr><th>#</th><th>Name</th><th>Email</th><th>Registered</th><th>Skill Required</th><th>Mode</th><th>Assigned Trainer</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>
         <?php if(empty($all_students)): ?>
-          <tr><td colspan="6" style="text-align:center;color:var(--muted);padding:28px">No students yet.</td></tr>
+          <tr><td colspan="9" style="text-align:center;color:var(--muted);padding:28px">No students yet.</td></tr>
         <?php else: foreach($all_students as $i=>$s):
           $st = $s['status']??'active';
           $sb = $st==='active'?'<span class="bx bx-g"><i class="fas fa-circle" style="font-size:.55rem"></i> Active</span>':'<span class="bx bx-r"><i class="fas fa-ban"></i> Suspended</span>';
@@ -1024,43 +1066,31 @@ tr:hover td{background:rgba(108,99,255,.03)}
             <td><strong><?=htmlspecialchars($s['name'])?></strong></td>
             <td><?=htmlspecialchars($s['email'])?></td>
             <td><?=date('M d, Y',strtotime($s['created_at']??'now'))?></td>
-            <td><?=htmlspecialchars($s['skills_required'])?></td>
+            <td><?=htmlspecialchars($s['skills_required'] ?? '-')?></td>
             <td><?=htmlspecialchars($s['mode'] ?? '-')?></td>
-
-<td><?=htmlspecialchars($s['assigned_trainer_id'] ?? '-')?></td>
-
+            <td><?=htmlspecialchars($s['assigned_trainer_id'] ?? '-')?></td>
             <td><?=$sb?></td>
-           <td>
-    <div style="display:flex;align-items:center;gap:8px;">
-
-       <!-- Suspend / Activate -->
-        
-<form method="POST" style="margin:0;">
-    <input type="hidden" name="action" value="toggle_student">
-    <input type="hidden" name="student_id" value="<?=$s['training_id']?>">
-    <input type="hidden" name="cur_status" value="<?=$st?>">
-
-    <button class="btn btn-sm <?=$st=='active'?'btn-danger':'btn-success'?>">
-        <i class="fas fa-<?=$st=='active'?'ban':'check'?>"></i>
-        <?=$st=='active'?'Suspend':'Activate'?>
-    </button>
-</form>
-
-      
-<!-- Edit -->
-<a href="student_edit.php?id=<?=$s['training_id']?>" class="action-icon edit">
-    <i class="fas fa-pen"></i>
-</a>
-
-<!-- Delete -->
-<a href="student_delete.php?id=<?=$s['training_id']?>"
-   onclick="return confirm('Delete this student?')"
-   class="action-icon delete">
-    <i class="fas fa-trash"></i>
-</a>
-
-</div>
-</td>
+            <td>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <form method="POST" style="margin:0;">
+                  <input type="hidden" name="action" value="toggle_student">
+                  <input type="hidden" name="student_id" value="<?=$s['user_id']?>">
+                  <input type="hidden" name="cur_status" value="<?=$st?>">
+                  <button class="btn btn-sm <?=$st=='active'?'btn-danger':'btn-success'?>">
+                    <i class="fas fa-<?=$st=='active'?'ban':'check'?>"></i>
+                    <?=$st=='active'?'Suspend':'Activate'?>
+                  </button>
+                </form>
+                <?php if (!empty($s['training_id'])): ?>
+                  <a href="udemy_admin.php?edit_student_id=<?=$s['training_id']?>#student_edit" onclick="switchTab('student_edit')" class="action-icon edit" title="Edit Student"><i class="fas fa-pen"></i></a>
+                  <form method="POST" action="udemy_admin.php#students" style="display:inline;" onsubmit="return confirm('Delete student profile?');">
+                    <input type="hidden" name="action" value="delete_student">
+                    <input type="hidden" name="training_id" value="<?=$s['training_id']?>">
+                    <button type="submit" class="action-icon delete" title="Delete Student"><i class="fas fa-trash"></i></button>
+                  </form>
+                <?php endif; ?>
+              </div>
+            </td>
           </tr>
         <?php endforeach; endif; ?>
         </tbody>
@@ -1069,58 +1099,438 @@ tr:hover td{background:rgba(108,99,255,.03)}
   </div>
 </div>
 
+<!-- ═══ TAB: ADD STUDENT ═══ -->
+<div class="tab-panel" id="tab-student_add">
+  <div class="ptitle">
+    <h1><i class="fa-solid fa-user-plus" style="color:#6c63ff"></i> Add New Student</h1>
+    <p>Create a student account for the training portal.</p>
+  </div>
+  <div class="dc">
+    <div class="dc-head">
+      <div><h3>Student Account Details</h3><p>Enter profile information below</p></div>
+      <button class="btn btn-info btn-sm" onclick="switchTab('students')"><i class="fa fa-list"></i> View Student List</button>
+    </div>
+    <div style="padding:22px">
+      <form method="POST" action="udemy_admin.php#students">
+        <input type="hidden" name="action" value="add_student">
+        <div class="fgrid">
+          <div class="fg"><label>Full Name *</label><input type="text" name="name" required placeholder="Enter student name"></div>
+          <div class="fg"><label>Email Address *</label><input type="email" name="email" required placeholder="Enter student email"></div>
+          <div class="fg"><label>Password *</label><input type="password" name="password" required placeholder="Enter password"></div>
+          <div class="fg"><label>Role</label><input type="text" value="Student" readonly></div>
+          <div class="fg"><label>Status</label>
+            <select name="status">
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+            </select>
+          </div>
+          <div class="fg"><label>Email Verified</label>
+            <select name="email_verified">
+              <option value="1">Yes</option>
+              <option value="0">No</option>
+            </select>
+          </div>
+        </div>
+        <div class="ffoot">
+          <button type="submit" class="btn btn-primary"><i class="fa fa-plus"></i> Add Student</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TAB: EDIT STUDENT ═══ -->
+<div class="tab-panel" id="tab-student_edit">
+  <div class="ptitle">
+    <h1><i class="fas fa-pen" style="color:#2563eb"></i> Edit Student Profile</h1>
+    <p>Update student training details and account profile.</p>
+  </div>
+  <div class="dc">
+    <div class="dc-head">
+      <div><h3>Update Student Information</h3><p>Modify student records below</p></div>
+      <button class="btn btn-info btn-sm" onclick="switchTab('students')"><i class="fa fa-list"></i> Back to Students</button>
+    </div>
+    <div style="padding:22px">
+      <?php if($edit_student_data): ?>
+      <form method="POST" action="udemy_admin.php#students">
+        <input type="hidden" name="action" value="update_student">
+        <input type="hidden" name="user_id" value="<?=$edit_student_data['user_id']?>">
+        <input type="hidden" name="training_id" value="<?=$edit_student_data['training_id']?>">
+        <div class="fgrid">
+          <div class="fg"><label>Full Name *</label><input type="text" name="name" value="<?=htmlspecialchars($edit_student_data['name'])?>" required></div>
+          <div class="fg"><label>Email Address *</label><input type="email" name="email" value="<?=htmlspecialchars($edit_student_data['email'])?>" required></div>
+          <div class="fg"><label>Skill Required</label><input type="text" name="skills_required" value="<?=htmlspecialchars($edit_student_data['skills_required'])?>"></div>
+          <div class="fg"><label>Mode</label>
+            <select name="mode">
+              <option value="Online" <?=$edit_student_data['mode']=='Online'?'selected':''?>>Online</option>
+              <option value="Offline" <?=$edit_student_data['mode']=='Offline'?'selected':''?>>Offline</option>
+              <option value="Hybrid" <?=$edit_student_data['mode']=='Hybrid'?'selected':''?>>Hybrid</option>
+            </select>
+          </div>
+          <div class="fg"><label>Assigned Trainer ID</label><input type="number" name="assigned_trainer_id" value="<?=$edit_student_data['assigned_trainer_id']?>"></div>
+        </div>
+        <div class="ffoot">
+          <button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Update Student</button>
+        </div>
+      </form>
+      <?php else: ?>
+        <p style="color:var(--muted)">No student selected for editing. Please click "Edit" on a student in the <a href="#students" onclick="switchTab('students')" style="color:var(--accent);text-decoration:underline;">Students List</a>.</p>
+      <?php endif; ?>
+    </div>
+  </div>
+</div>
+
 <!-- ═══ TAB 4: CORPORATE ═══ -->
 <div class="tab-panel" id="tab-corporate">
-  <div class="ptitle"><h1><i class="fas fa-building" style="color:#f7971e"></i> Corporate Clients</h1><p>All incoming corporate training requests.</p></div>
+  <div class="ptitle"><h1><i class="fas fa-building" style="color:#f7971e"></i> Corporate Clients</h1><p>All incoming corporate training requests and profiles.</p></div>
   <div class="dc">
     <div class="dc-head">
       <div><h3>Training Opportunities</h3><p><?=count($all_corp)?> requests</p></div>
       <div style="display:flex;gap:12px;align-items:center;">
-       <a href="add_corporate.php" class="btn-add-trainer">
-            <i class="fa-solid fa-user-plus"></i> Add Corporate
-        </a>
-      <div class="srch"><i class="fas fa-search"></i><input type="text" id="csearch" placeholder="Search company..." onkeyup="filterTable('csearch','ctable')"/></div>
+        <button onclick="switchTab('corporate_add')" class="btn-add-trainer"><i class="fa-solid fa-user-plus"></i> Add Corporate</button>
+        <div class="srch"><i class="fas fa-search"></i><input type="text" id="csearch" placeholder="Search company..." onkeyup="filterTable('csearch','ctable')"/></div>
+      </div>
     </div>
-        </div>
     <div class="tw">
       <table id="ctable">
-        <thead><tr><th>#</th><th>Company</th><th>Email</th><th>Industry</th><th>Company size</th><th>HR name</th><th>Phone</th><th>Address</th><th>Website</th><th>Program</th><th>Duration</th><th>Trainer Id</th><th>Budget</th><th>Deadline</th><th>Status</th><th>Action</th></tr></thead>
+        <thead><tr><th>#</th><th>Company</th><th>Email</th><th>Industry</th><th>Size</th><th>HR Name</th><th>Phone</th><th>Website</th><th>Program</th><th>Duration</th><th>Trainer ID</th><th>Budget</th><th>Deadline</th><th>Status</th><th>Action</th></tr></thead>
         <tbody>
         <?php if(empty($all_corp)): ?>
-          <tr><td colspan="9" style="text-align:center;color:var(--muted);padding:28px">No corporate requests yet.</td></tr>
-        <?php else: foreach($all_corp as $i=>$c):
-          $mc = match($c['mode']??'Online'){'Online'=>'bx-g','Physical'=>'bx-b',default=>'bx-o'};
-          $sc = match($c['status']??'matching'){'assigned'=>'bx-g','completed'=>'bx-p',default=>'bx-o'};
-        ?>
+          <tr><td colspan="15" style="text-align:center;color:var(--muted);padding:28px">No corporate requests yet.</td></tr>
+        <?php else: foreach($all_corp as $i=>$c): ?>
           <tr>
             <td><?=$i+1?></td>
             <td><strong><?=htmlspecialchars($c['company_name'])?></strong></td>
             <td><?=htmlspecialchars($c['email'])?></td>
-            <td><?=htmlspecialchars($c['industry'])?></td>
-            <td><?=htmlspecialchars($c['company_size'])?></td>
-           <td><?=htmlspecialchars($c['contact_person'])?></td>
-            <td><?=htmlspecialchars($c['phone'])?></td>
-            <td><?=htmlspecialchars($c['address'])?></td>
-            <td><?=htmlspecialchars($c['website'])?></td>
-            <td><?=htmlspecialchars($c['title'])?></td>
-            <td><?=htmlspecialchars($c['duration_hours'])?></td>
-            <td><?=$c['assigned_trainer_id']?></td>
-            <td><?=htmlspecialchars($c['amount'])?></td>
-            <td><?=date('M d, Y',strtotime($c['preferred_date']))?></td>
-            <td><span class="bx <?=$sc?>"><?=ucfirst($c['class_status'])?></span></td>
-            <!-- Edit -->
-             <td>
-<a href="corporate_edit.php?id=<?=$c['user_id']?>" class="action-icon edit">
-    <i class="fas fa-pen"></i>
-</a>
+            <td><?=htmlspecialchars($c['industry'] ?? '-')?></td>
+            <td><?=htmlspecialchars($c['company_size'] ?? '-')?></td>
+            <td><?=htmlspecialchars($c['contact_person'] ?? '-')?></td>
+            <td><?=htmlspecialchars($c['phone'] ?? '-')?></td>
+            <td><?=htmlspecialchars($c['website'] ?? '-')?></td>
+            <td><?=htmlspecialchars($c['title'] ?? '-')?></td>
+            <td><?=htmlspecialchars($c['duration_hours'] ?? '-')?></td>
+            <td><?=htmlspecialchars($c['assigned_trainer_id'] ?? '-')?></td>
+            <td><?=htmlspecialchars($c['amount'] ?? '-')?></td>
+            <td><?=!empty($c['preferred_date']) ? date('M d, Y',strtotime($c['preferred_date'])) : '-'?></td>
+            <td><span class="bx bx-g"><?=ucfirst($c['class_status'] ?? 'Active')?></span></td>
+            <td>
+              <div style="display:flex;gap:5px;">
+                <a href="udemy_admin.php?edit_corporate_id=<?=$c['user_id']?>#corporate_edit" onclick="switchTab('corporate_edit')" class="action-icon edit" title="Edit Corporate"><i class="fas fa-pen"></i></a>
+                <form method="POST" action="udemy_admin.php#corporate" style="display:inline;" onsubmit="return confirm('Delete client profile?');">
+                  <input type="hidden" name="action" value="delete_corporate">
+                  <input type="hidden" name="corporate_id" value="<?=$c['user_id']?>">
+                  <button type="submit" class="action-icon delete" title="Delete Corporate"><i class="fas fa-trash"></i></button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        <?php endforeach; endif; ?>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
 
-<!-- Delete -->
-<a href="corporate_delete.php?id=<?=$c['user_id']?>"
-   onclick="return confirm('Delete this student?')"
-   class="action-icon delete">
-    <i class="fas fa-trash"></i>
-</a>
-        </td>
+<!-- ═══ TAB: ADD CORPORATE ═══ -->
+<div class="tab-panel" id="tab-corporate_add">
+  <div class="ptitle">
+    <h1><i class="fa-solid fa-user-plus" style="color:#f7971e"></i> Add Corporate Account</h1>
+    <p>Create a new corporate client account & company profile.</p>
+  </div>
+  <div class="dc">
+    <div class="dc-head">
+      <div><h3>Corporate Account Details</h3><p>Fill in company details below</p></div>
+      <button class="btn btn-info btn-sm" onclick="switchTab('corporate')"><i class="fa fa-list"></i> View Corporate List</button>
+    </div>
+    <div style="padding:22px">
+      <form method="POST" action="udemy_admin.php#corporate">
+        <input type="hidden" name="action" value="add_corporate">
+        <div class="fgrid">
+          <div class="fg"><label>Full Name *</label><input type="text" name="name" required placeholder="Enter contact name"></div>
+          <div class="fg"><label>Company Name *</label><input type="text" name="company_name" required placeholder="ABC Pvt Ltd"></div>
+          <div class="fg"><label>Official Email *</label><input type="email" name="email" required placeholder="company@gmail.com"></div>
+          <div class="fg"><label>Password *</label><input type="password" name="password" required placeholder="Password"></div>
+          <div class="fg"><label>Industry</label>
+            <select name="industry">
+              <option value="">Select Industry</option>
+              <option>IT & Software</option>
+              <option>Finance</option>
+              <option>Healthcare</option>
+              <option>Education</option>
+              <option>Manufacturing</option>
+              <option>Retail</option>
+            </select>
+          </div>
+          <div class="fg"><label>Company Size</label>
+            <select name="company_size">
+              <option>1-50 Employees</option>
+              <option>51-200 Employees</option>
+              <option>201-500 Employees</option>
+              <option>501-1000 Employees</option>
+              <option>1000+ Employees</option>
+            </select>
+          </div>
+          <div class="fg"><label>Contact Person</label><input type="text" name="contact_person" placeholder="HR Manager / Contact Person"></div>
+          <div class="fg"><label>Phone Number</label><input type="text" name="phone" placeholder="+123456789"></div>
+          <div class="fg"><label>GST Number</label><input type="text" name="gst_number" placeholder="GST IN"></div>
+          <div class="fg"><label>Website</label><input type="url" name="website" placeholder="https://example.com"></div>
+          <div class="fg"><label>Status</label>
+            <select name="status">
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+            </select>
+          </div>
+          <div class="fg"><label>Email Verified</label>
+            <select name="email_verified">
+              <option value="1">Yes</option>
+              <option value="0">No</option>
+            </select>
+          </div>
+          <div class="fg" style="grid-column: 1 / -1;"><label>Company Address</label><textarea name="address" placeholder="Enter Company Address"></textarea></div>
+        </div>
+        <div class="ffoot">
+          <button type="submit" class="btn btn-primary"><i class="fa fa-building"></i> Save Corporate Account</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TAB: EDIT CORPORATE ═══ -->
+<div class="tab-panel" id="tab-corporate_edit">
+  <div class="ptitle">
+    <h1><i class="fas fa-pen" style="color:#2563eb"></i> Edit Corporate Client</h1>
+    <p>Update company profile and corporate training class details.</p>
+  </div>
+  <div class="dc">
+    <div class="dc-head">
+      <div><h3>Update Corporate Information</h3><p>Modify company details below</p></div>
+      <button class="btn btn-info btn-sm" onclick="switchTab('corporate')"><i class="fa fa-list"></i> Back to Corporate List</button>
+    </div>
+    <div style="padding:22px">
+      <?php if($edit_corporate_data): ?>
+      <form method="POST" action="udemy_admin.php#corporate">
+        <input type="hidden" name="action" value="update_corporate">
+        <input type="hidden" name="user_id" value="<?=$edit_corporate_data['user_id']?>">
+        <div class="fgrid">
+          <div class="fg"><label>Company Name *</label><input type="text" name="company_name" value="<?=htmlspecialchars($edit_corporate_data['company_name'])?>" required></div>
+          <div class="fg"><label>Official Email *</label><input type="email" name="email" value="<?=htmlspecialchars($edit_corporate_data['email'])?>" required></div>
+          <div class="fg"><label>Industry</label><input type="text" name="industry" value="<?=htmlspecialchars($edit_corporate_data['industry'])?>"></div>
+          <div class="fg"><label>Company Size</label><input type="text" name="company_size" value="<?=htmlspecialchars($edit_corporate_data['company_size'])?>"></div>
+          <div class="fg"><label>Contact Person</label><input type="text" name="contact_person" value="<?=htmlspecialchars($edit_corporate_data['contact_person'])?>"></div>
+          <div class="fg"><label>Phone Number</label><input type="text" name="phone" value="<?=htmlspecialchars($edit_corporate_data['phone'])?>"></div>
+          <div class="fg"><label>Website</label><input type="text" name="website" value="<?=htmlspecialchars($edit_corporate_data['website'])?>"></div>
+          <div class="fg"><label>Course Title</label><input type="text" name="title" value="<?=htmlspecialchars($edit_corporate_data['title'] ?? '')?>"></div>
+          <div class="fg"><label>Duration (Hours)</label><input type="number" name="duration_hours" value="<?=$edit_corporate_data['duration_hours'] ?? 0?>"></div>
+          <div class="fg"><label>Assigned Trainer ID</label><input type="number" name="assigned_trainer_id" value="<?=$edit_corporate_data['assigned_trainer_id'] ?? ''?>"></div>
+          <div class="fg"><label>Amount</label><input type="number" step="0.01" name="amount" value="<?=$edit_corporate_data['amount'] ?? 0?>"></div>
+          <div class="fg"><label>Preferred Date</label><input type="date" name="preferred_date" value="<?=$edit_corporate_data['preferred_date'] ?? ''?>"></div>
+          <div class="fg"><label>Class Status</label>
+            <select name="class_status">
+              <option value="Pending" <?=($edit_corporate_data['class_status']??'')=="Pending"?"selected":""?>>Pending</option>
+              <option value="Approved" <?=($edit_corporate_data['class_status']??'')=="Approved"?"selected":""?>>Approved</option>
+              <option value="Completed" <?=($edit_corporate_data['class_status']??'')=="Completed"?"selected":""?>>Completed</option>
+              <option value="Rejected" <?=($edit_corporate_data['class_status']??'')=="Rejected"?"selected":""?>>Rejected</option>
+            </select>
+          </div>
+          <div class="fg" style="grid-column: 1 / -1;"><label>Address</label><textarea name="address"><?=htmlspecialchars($edit_corporate_data['address'])?></textarea></div>
+        </div>
+        <div class="ffoot">
+          <button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Update Corporate Profile</button>
+        </div>
+      </form>
+      <?php else: ?>
+        <p style="color:var(--muted)">No corporate client selected for editing. Please click "Edit" on a client in the <a href="#corporate" onclick="switchTab('corporate')" style="color:var(--accent);text-decoration:underline;">Corporate List</a>.</p>
+      <?php endif; ?>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TAB: ADD EMPLOYEE ═══ -->
+<div class="tab-panel" id="tab-emp_add">
+  <div class="ptitle">
+    <h1><i class="fa-solid fa-user-plus" style="color:#a855f7"></i> Add New Employee</h1>
+    <p>Create a teaching or non-teaching employee profile.</p>
+  </div>
+  <div class="dc">
+    <div class="dc-head">
+      <div><h3>Employee Form</h3><p>Fill in all details below</p></div>
+      <button class="btn btn-info btn-sm" onclick="switchTab('emp_list')"><i class="fa fa-list"></i> View Employee List</button>
+    </div>
+    <div style="padding:22px">
+      <form method="POST" action="udemy_admin.php#emp_list">
+        <input type="hidden" name="action" value="save_employee">
+        <div class="fgrid">
+          <div class="fg"><label>Full Name *</label><input type="text" name="name" required placeholder="John Doe"></div>
+          <div class="fg"><label>Email Address</label><input type="email" name="email" placeholder="john@example.com"></div>
+          <div class="fg"><label>Mobile Number</label><input type="text" name="mobile" placeholder="+123456789"></div>
+          <div class="fg"><label>Gender</label>
+            <select name="gender">
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="fg"><label>Date of Birth</label><input type="date" name="dob"></div>
+          <div class="fg"><label>Department</label><input type="text" name="department" placeholder="Computer Science"></div>
+          <div class="fg"><label>Designation</label><input type="text" name="designation" placeholder="Assistant Professor"></div>
+          <div class="fg"><label>Employee Type</label>
+            <select name="employee_type">
+              <option value="Teaching">Teaching</option>
+              <option value="Non-Teaching">Non-Teaching</option>
+              <option value="Administration">Administration</option>
+              <option value="HR">HR</option>
+              <option value="Accounts">Accounts</option>
+              <option value="Library">Library</option>
+              <option value="Lab Assistant">Lab Assistant</option>
+              <option value="Security">Security</option>
+              <option value="Office Staff">Office Staff</option>
+            </select>
+          </div>
+          <div class="fg"><label>Qualification</label><input type="text" name="qualification" placeholder="Ph.D / M.Tech"></div>
+          <div class="fg"><label>Experience (Years)</label><input type="number" name="experience" placeholder="5"></div>
+          <div class="fg"><label>Joining Date</label><input type="date" name="joining_date"></div>
+          <div class="fg"><label>Salary (Monthly)</label><input type="number" step="0.01" name="salary" placeholder="50000"></div>
+          <div class="fg" style="grid-column: 1 / -1;"><label>Address</label><textarea name="address" placeholder="Full residential address"></textarea></div>
+          <div class="fg"><label>Status</label>
+            <select name="status">
+              <option value="Active">Active</option>
+              <option value="Inactive">Inactive</option>
+            </select>
+          </div>
+        </div>
+        <div class="ffoot">
+          <button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Save Employee</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TAB: EDIT EMPLOYEE ═══ -->
+<div class="tab-panel" id="tab-emp_edit">
+  <div class="ptitle">
+    <h1><i class="fas fa-pen" style="color:#2563eb"></i> Edit Employee Profile</h1>
+    <p>Update staff, teaching, or non-teaching employee details.</p>
+  </div>
+  <div class="dc">
+    <div class="dc-head">
+      <div><h3>Update Employee Information</h3><p>Modify staff details below</p></div>
+      <button class="btn btn-info btn-sm" onclick="switchTab('emp_list')"><i class="fa fa-list"></i> Back to Employee List</button>
+    </div>
+    <div style="padding:22px">
+      <?php if($edit_employee_data): ?>
+      <form method="POST" action="udemy_admin.php#emp_list">
+        <input type="hidden" name="action" value="update_employee">
+        <input type="hidden" name="employee_id" value="<?=$edit_employee_data['id']?>">
+        <div class="fgrid">
+          <div class="fg"><label>Full Name *</label><input type="text" name="name" value="<?=htmlspecialchars($edit_employee_data['name'])?>" required></div>
+          <div class="fg"><label>Email Address</label><input type="email" name="email" value="<?=htmlspecialchars($edit_employee_data['email'])?>"></div>
+          <div class="fg"><label>Mobile Number</label><input type="text" name="mobile" value="<?=htmlspecialchars($edit_employee_data['mobile'])?>"></div>
+          <div class="fg"><label>Gender</label>
+            <select name="gender">
+              <option value="Male" <?=$edit_employee_data['gender']=="Male"?"selected":""?>>Male</option>
+              <option value="Female" <?=$edit_employee_data['gender']=="Female"?"selected":""?>>Female</option>
+              <option value="Other" <?=$edit_employee_data['gender']=="Other"?"selected":""?>>Other</option>
+            </select>
+          </div>
+          <div class="fg"><label>Date of Birth</label><input type="date" name="dob" value="<?=$edit_employee_data['dob']?>"></div>
+          <div class="fg"><label>Department</label><input type="text" name="department" value="<?=htmlspecialchars($edit_employee_data['department'])?>"></div>
+          <div class="fg"><label>Designation</label><input type="text" name="designation" value="<?=htmlspecialchars($edit_employee_data['designation'])?>"></div>
+          <div class="fg"><label>Employee Type</label>
+            <select name="employee_type">
+              <?php
+              $types = ["Teaching","Non-Teaching","Administration","HR","Accounts","Library","Lab Assistant","Security","Office Staff"];
+              foreach($types as $type){
+                  $sel = ($edit_employee_data['employee_type']==$type) ? "selected" : "";
+                  echo "<option value='$type' $sel>$type</option>";
+              }
+              ?>
+            </select>
+          </div>
+          <div class="fg"><label>Qualification</label><input type="text" name="qualification" value="<?=htmlspecialchars($edit_employee_data['qualification'])?>"></div>
+          <div class="fg"><label>Experience (Years)</label><input type="number" name="experience" value="<?=$edit_employee_data['experience']?>"></div>
+          <div class="fg"><label>Joining Date</label><input type="date" name="joining_date" value="<?=$edit_employee_data['joining_date']?>"></div>
+          <div class="fg"><label>Salary (Monthly)</label><input type="number" step="0.01" name="salary" value="<?=$edit_employee_data['salary']?>"></div>
+          <div class="fg" style="grid-column: 1 / -1;"><label>Address</label><textarea name="address"><?=htmlspecialchars($edit_employee_data['address'])?></textarea></div>
+          <div class="fg"><label>Status</label>
+            <select name="status">
+              <option value="Active" <?=$edit_employee_data['status']=="Active"?"selected":""?>>Active</option>
+              <option value="Inactive" <?=$edit_employee_data['status']=="Inactive"?"selected":""?>>Inactive</option>
+            </select>
+          </div>
+        </div>
+        <div class="ffoot">
+          <button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Update Employee</button>
+        </div>
+      </form>
+      <?php else: ?>
+        <p style="color:var(--muted)">No employee selected for editing. Please click "Edit" on an employee in the <a href="#emp_list" onclick="switchTab('emp_list')" style="color:var(--accent);text-decoration:underline;">Employee List</a>.</p>
+      <?php endif; ?>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TAB: EMPLOYEE LIST ═══ -->
+<div class="tab-panel" id="tab-emp_list">
+  <div class="ptitle">
+    <h1><i class="fa-solid fa-users" style="color:#00c6ff"></i> Employee Management</h1>
+    <p>Manage all registered staff, teaching, and non-teaching personnel.</p>
+  </div>
+  <div class="dc">
+    <div class="dc-head">
+      <div><h3>All Employees</h3><p><?=count($all_employees)?> staff records</p></div>
+      <div style="display:flex;gap:12px;align-items:center;">
+        <button onclick="switchTab('emp_add')" class="btn-add-trainer"><i class="fa-solid fa-user-plus"></i> Add Employee</button>
+        <div class="srch"><i class="fas fa-search"></i><input type="text" id="empsearch" placeholder="Search employee..." onkeyup="filterTable('empsearch','emptable')"/></div>
+      </div>
+    </div>
+    <div class="tw">
+      <table id="emptable">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Employee ID</th>
+            <th>Name</th>
+            <th>Department</th>
+            <th>Designation</th>
+            <th>Type</th>
+            <th>Email</th>
+            <th>Mobile</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+        <?php if(empty($all_employees)): ?>
+          <tr><td colspan="10" style="text-align:center;color:var(--muted);padding:28px">No employees found.</td></tr>
+        <?php else: foreach($all_employees as $i=>$r): ?>
+          <tr>
+            <td><?=$i+1?></td>
+            <td><strong><?=htmlspecialchars($r['employee_code'])?></strong></td>
+            <td><?=htmlspecialchars($r['name'])?></td>
+            <td><?=htmlspecialchars($r['department'])?></td>
+            <td><?=htmlspecialchars($r['designation'])?></td>
+            <td><span class="bx bx-p"><?=htmlspecialchars($r['employee_type'])?></span></td>
+            <td><?=htmlspecialchars($r['email'])?></td>
+            <td><?=htmlspecialchars($r['mobile'])?></td>
+            <td>
+              <?php if(($r['status']??'Active') === 'Active'): ?>
+                <span class="bx bx-g">Active</span>
+              <?php else: ?>
+                <span class="bx bx-r">Inactive</span>
+              <?php endif; ?>
+            </td>
+            <td>
+              <div style="display:flex;gap:5px;">
+                <a href="udemy_admin.php?edit_employee_id=<?=$r['id']?>#emp_edit" onclick="switchTab('emp_edit')" class="action-icon edit" title="Edit Employee"><i class="fa-solid fa-pen"></i></a>
+                <form method="POST" action="udemy_admin.php#emp_list" style="display:inline;" onsubmit="return confirm('Delete this employee?');">
+                  <input type="hidden" name="action" value="delete_employee">
+                  <input type="hidden" name="employee_id" value="<?=$r['id']?>">
+                  <button type="submit" class="action-icon delete" title="Delete Employee"><i class="fa-solid fa-trash"></i></button>
+                </form>
+              </div>
+            </td>
           </tr>
         <?php endforeach; endif; ?>
         </tbody>
@@ -1131,145 +1541,68 @@ tr:hover td{background:rgba(108,99,255,.03)}
 
 <!-- ═══ TAB 5: COURSES ═══ -->
 <div class="tab-panel" id="tab-courses">
-  <div class="ptitle"><h1><i class="fas fa-book-open" style="color:#a855f7"></i> Course Approvals</h1><p>Review and approve instructor-submitted courses.</p></div>
+  <div class="ptitle"><h1><i class="fas fa-book-open" style="color:#a855f7"></i> Course Approvals & Management</h1><p>Review, create, and edit instructor-submitted courses.</p></div>
   <div class="dc">
     <div class="dc-head">
       <div><h3>All Courses</h3><p><?=count($all_courses)?> total · <?=$pending_courses?> pending</p></div>
       <div style="display:flex;gap:12px;align-items:center;">
-       <a href="add_course.php" class="btn-add-trainer">
-            <i class="fa-solid fa-user-plus"></i> Add Course
-        </a>
-      <div class="srch"><i class="fas fa-search"></i><input type="text" id="crsearch" placeholder="Search course..." onkeyup="filterTable('crsearch','crtable')"/></div>
+        <button onclick="switchTab('course_add')" class="btn-add-trainer"><i class="fa-solid fa-plus"></i> Create Course</button>
+        <button onclick="switchTab('course_video_add')" class="btn-add-trainer" style="background:linear-gradient(135deg,#7c3aed,#9333ea)"><i class="fa-solid fa-video"></i> Add Video</button>
+        <div class="srch"><i class="fas fa-search"></i><input type="text" id="crsearch" placeholder="Search course..." onkeyup="filterTable('crsearch','crtable')"/></div>
+      </div>
     </div>
-        </div>
     <div class="tw">
       <table id="crtable">
-        <thead><tr><th>#</th><th>Title</th><th>Instructor</th><th>Video</th><th>Subtitile</th><th>Description</th><th>Section Name</th><th>Lesson Title</th><th>Level</th><th>Category</th><th>Price</th><th>Rating</th><th>Duration</th><th>Sort Order</th><th>Submitted</th><th>Status</th><th>Actions</th></tr></thead>
-       <?php if(empty($all_courses)): ?>
-
-<tr>
-<td colspan="17" style="text-align:center;color:var(--muted);padding:28px">
-No courses found. Courses appear when instructors submit them.
-</td>
-</tr>
-
-<?php else: ?>
-
-<?php foreach($all_courses as $i => $c){ ?>
-
-<tr>
-
-<td><?= $i+1 ?></td>
-
-<td><?= htmlspecialchars($c['title']) ?></td>
-
-<td><?= htmlspecialchars($c['instructor_name']) ?></td>
-
-<td>
-<video width="120" controls>
-<source src="uploads/course/videos/<?= htmlspecialchars($c['video_file']) ?>" type="video/mp4">
-Your browser does not support video.
-</video>
-</td>
-
-<td><?= htmlspecialchars($c['subtitle']) ?></td>
-
-<td><?= htmlspecialchars($c['description']) ?></td>
-
-<td><?= htmlspecialchars($c['section_name']) ?></td>
-
-<td><?= htmlspecialchars($c['lesson_title']) ?></td>
-
-<td><?= htmlspecialchars($c['level']) ?></td>
-
-<td><?= htmlspecialchars($c['category_name']) ?></td>
-
-<td>₹<?= number_format($c['price'],2) ?></td>
-
-<td><?= htmlspecialchars($c['rating']) ?></td>
-
-<td><?= htmlspecialchars($c['duration']) ?></td>
-
-<td><?= htmlspecialchars($c['sort_order']) ?></td>
-
-<td><?= date("d M Y",strtotime($c['created_at'])) ?></td>
-
-<td>
-    <div style="display:flex;align-items:center;gap:8px;">
-
-       <!-- Suspend / Activate -->
-        
-<form method="POST" style="margin:0;">
-    <input type="hidden" name="action" value="course_status">
-    <input type="hidden" name="course_id" value="<?=$c['id']?>">
-
-    <select name="status" class="status-select" onchange="this.form.submit()">
-        <option value="Pending" <?=$c['status']=='Pending'?'selected':''?>>Pending</option>
-        <option value="Approved" <?=$c['status']=='Approved'?'selected':''?>>Approved</option>
-        <option value="Rejected" <?=$c['status']=='Rejected'?'selected':''?>>Rejected</option>
-    </select>
-</form>
-</td>
-   <td>   
-<!-- Edit -->
-<a href="course_edit.php?id=<?=$c['id']?>" class="action-icon edit">
-    <i class="fas fa-pen"></i>
-</a>
-
-<!-- Delete -->
-<a href="course_delete.php?id=<?=$c['id']?>"
-   onclick="return confirm('Delete this student?')"
-   class="action-icon delete">
-    <i class="fas fa-trash"></i>
-</a>
-
-</div>
-</td>
-
-</tr>
-
-<?php } ?>
-
-<?php endif; ?>
-
-      </table>
-    </div>
-  </div>
-</div>
-
-<!-- ═══ TAB 6: TRAINING REQUESTS ═══ -->
-<div class="tab-panel" id="tab-requests">
-  <div class="ptitle"><h1><i class="fas fa-hand-paper" style="color:#00c6ff"></i> Training Requests</h1><p>View all requests and assign verified trainers.</p></div>
-  <div class="dc">
-    <div class="dc-head"><div><h3>All Requests</h3><p><?=count($all_corp)?> total</p></div></div>
-    <div class="tw">
-      <table><tbody>
-        <thead><tr><th>#</th><th>Company</th><th>Program</th><th>Mode</th><th>Deadline</th><th>Status</th><th>Assign Trainer</th></tr></thead>
+        <thead><tr><th>#</th><th>Title</th><th>Instructor</th><th>Video</th><th>Subtitle</th><th>Description</th><th>Section</th><th>Lesson</th><th>Level</th><th>Category</th><th>Price</th><th>Rating</th><th>Duration</th><th>Sort</th><th>Submitted</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>
-        <?php if(empty($all_corp)): ?>
-          <tr><td colspan="7" style="text-align:center;color:var(--muted);padding:28px">No requests.</td></tr>
-        <?php else: foreach($all_corp as $i=>$c): ?>
+        <?php if(empty($all_courses)): ?>
+          <tr><td colspan="17" style="text-align:center;color:var(--muted);padding:28px">No courses found.</td></tr>
+        <?php else: foreach($all_courses as $i => $c): ?>
           <tr>
             <td><?=$i+1?></td>
-            <td><strong><?=htmlspecialchars($c['company_name'])?></strong></td>
-            <td><?=htmlspecialchars($c['title'])?></td>
-            <td><?=htmlspecialchars($c['mode'])?></td>
-            <td><?=date('M d, Y',strtotime($c['deadline']))?></td>
-            <td><?php if($c['status']==='assigned'): ?><span class="bx bx-g">Assigned</span><?php elseif($c['status']==='completed'): ?><span class="bx bx-p">Completed</span><?php else: ?><span class="bx bx-o">Unassigned</span><?php endif; ?></td>
+            <td><strong><?=htmlspecialchars($c['title'])?></strong></td>
+            <td><?=htmlspecialchars($c['instructor_name'] ?? '-')?></td>
             <td>
-              <?php if($c['status']==='matching'): ?>
-              <form method="POST" style="display:flex;gap:6px;align-items:center">
-                <input type="hidden" name="action" value="assign_request"/>
-                <input type="hidden" name="opp_id" value="<?=$c['id']?>"/>
-                <select name="assign_trainer" required style="background:var(--surface);border:1px solid var(--border);color:var(--text);padding:5px 9px;border-radius:6px;font-size:.77rem">
-                  <option value="">-- Trainer --</option>
-                  <?php foreach($verified_trainers as $vt): ?>
-                  <option value="<?=$vt['id']?>"><?=htmlspecialchars($vt['name'])?></option>
-                  <?php endforeach; ?>
+              <?php if(!empty($c['video_file'])): ?>
+                <video width="120" controls style="border-radius:6px;">
+                  <source src="uploads/course/videos/<?=htmlspecialchars($c['video_file'])?>" type="video/mp4">
+                </video>
+              <?php else: ?>
+                <span style="color:var(--muted)">No Video</span>
+              <?php endif; ?>
+            </td>
+            <td><?=htmlspecialchars($c['subtitle'] ?? '-')?></td>
+            <td style="max-width:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="<?=htmlspecialchars($c['description']??'')?>"><?=htmlspecialchars(substr($c['description']??'',0,30)).(strlen($c['description']??'')>30?'…':'')?></td>
+            <td><?=htmlspecialchars($c['section_name'] ?? '-')?></td>
+            <td><?=htmlspecialchars($c['lesson_title'] ?? '-')?></td>
+            <td><span class="bx bx-p"><?=htmlspecialchars($c['level'] ?? 'Beginner')?></span></td>
+            <td><?=htmlspecialchars($c['category_name'] ?? '-')?></td>
+            <td>₹<?=number_format($c['price'],2)?></td>
+            <td><?=htmlspecialchars($c['rating'] ?? '0.0')?></td>
+            <td><?=htmlspecialchars($c['duration'] ?? '-')?></td>
+            <td><?=htmlspecialchars($c['sort_order'] ?? '1')?></td>
+            <td><?=date("d M Y",strtotime($c['created_at']))?></td>
+            <td>
+              <form method="POST" style="margin:0;">
+                <input type="hidden" name="action" value="course_status">
+                <input type="hidden" name="course_id" value="<?=$c['id']?>">
+                <select name="status" class="status-select" onchange="this.form.submit()">
+                  <option value="pending" <?=strtolower($c['status'])=='pending'?'selected':''?>>Pending</option>
+                  <option value="approved" <?=strtolower($c['status'])=='approved'?'selected':''?>>Approved</option>
+                  <option value="rejected" <?=strtolower($c['status'])=='rejected'?'selected':''?>>Rejected</option>
                 </select>
-                <button class="btn btn-primary btn-sm"><i class="fas fa-user-check"></i> Assign</button>
               </form>
-              <?php else: echo '<span style="color:var(--muted)">—</span>'; endif; ?>
+            </td>
+            <td>
+              <div style="display:flex;gap:5px;">
+                <a href="udemy_admin.php?edit_course_id=<?=$c['id']?>#course_edit" onclick="switchTab('course_edit')" class="action-icon edit" title="Edit Course"><i class="fas fa-pen"></i></a>
+                <a href="udemy_admin.php?add_video_course_id=<?=$c['id']?>#course_video_add" onclick="switchTab('course_video_add')" class="action-icon video" title="Add Video Lesson"><i class="fas fa-video"></i></a>
+                <form method="POST" action="udemy_admin.php#courses" style="display:inline;" onsubmit="return confirm('Delete course?');">
+                  <input type="hidden" name="action" value="delete_course">
+                  <input type="hidden" name="course_id" value="<?=$c['id']?>">
+                  <button type="submit" class="action-icon delete" title="Delete Course"><i class="fas fa-trash"></i></button>
+                </form>
+              </div>
             </td>
           </tr>
         <?php endforeach; endif; ?>
@@ -1279,45 +1612,197 @@ Your browser does not support video.
   </div>
 </div>
 
-<!-- ═══ TAB 7: SESSIONS ═══ -->
-<div class="tab-panel" id="tab-sessions">
-  <div class="ptitle"><h1><i class="fas fa-satellite-dish" style="color:#ff6b6b"></i> Live Session Monitor</h1><p>Physical, Online and On-Demand training sessions.</p></div>
-  <?php
-  $oc=0;$pc=0;$dc=0;
-  foreach($all_sessions as $s){
-    $m=strtolower($s['session_mode']??'');
-    if(str_contains($m,'online'))$oc++;
-    elseif(str_contains($m,'physical'))$pc++;
-    else $dc++;
-  }
-  ?>
-  <div class="stats-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:22px">
-    <div class="scard"><div class="glow" style="background:#43e97b"></div><div class="sicon" style="color:#43e97b"><i class="fas fa-wifi"></i></div><div class="slabel">Online</div><div class="sval"><?=$oc?></div></div>
-    <div class="scard"><div class="glow" style="background:#00c6ff"></div><div class="sicon" style="color:#00c6ff"><i class="fas fa-school"></i></div><div class="slabel">Physical</div><div class="sval"><?=$pc?></div></div>
-    <div class="scard"><div class="glow" style="background:#f7971e"></div><div class="sicon" style="color:#f7971e"><i class="fas fa-play-circle"></i></div><div class="slabel">On-Demand</div><div class="sval"><?=$dc?></div></div>
+<!-- ═══ TAB: ADD COURSE ═══ -->
+<div class="tab-panel" id="tab-course_add">
+  <div class="ptitle">
+    <h1><i class="fa-solid fa-book" style="color:#a855f7"></i> Create New Course</h1>
+    <p>Fill in details to register a new platform course.</p>
   </div>
   <div class="dc">
-    <div class="dc-head"><div><h3>All Training Sessions</h3><p><?=count($all_sessions)?> sessions</p></div></div>
+    <div class="dc-head">
+      <div><h3>Course Details</h3><p>Enter information below</p></div>
+      <button class="btn btn-info btn-sm" onclick="switchTab('courses')"><i class="fa fa-list"></i> View Course List</button>
+    </div>
+    <div style="padding:22px">
+      <form method="POST" action="udemy_admin.php#courses" enctype="multipart/form-data">
+        <input type="hidden" name="action" value="save_course">
+        <div class="fgrid">
+          <div class="fg"><label>Course Title *</label><input type="text" name="title" required placeholder="e.g. Master Python Programming"></div>
+          <div class="fg"><label>Subtitle *</label><input type="text" name="subtitle" required placeholder="Short summary"></div>
+          <div class="fg" style="grid-column: 1 / -1;"><label>Description</label><textarea name="description" placeholder="Full course description..."></textarea></div>
+          <div class="fg"><label>Category</label>
+            <select name="category_id">
+              <?php foreach($all_categories as $cat): ?>
+                <option value="<?=$cat['id']?>"><?=htmlspecialchars($cat['name'])?></option>
+              <?php endforeach; ?>
+            </select>
+          </div>
+          <div class="fg"><label>Course Level</label>
+            <select name="level">
+              <option value="Beginner">Beginner</option>
+              <option value="Intermediate">Intermediate</option>
+              <option value="Expert">Expert</option>
+              <option value="All Levels">All Levels</option>
+            </select>
+          </div>
+          <div class="fg"><label>Price (₹) *</label><input type="number" step="0.01" name="price" required placeholder="999.00"></div>
+          <div class="fg"><label>Thumbnail Image *</label><input type="file" name="image" accept="image/*" required></div>
+          <div class="fg"><label>Status</label>
+            <select name="status">
+              <option value="pending">Pending</option>
+              <option value="approved">Approved</option>
+              <option value="draft">Draft</option>
+            </select>
+          </div>
+        </div>
+        <div class="ffoot">
+          <button type="submit" class="btn btn-primary"><i class="fa fa-plus"></i> Create Course</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TAB: ADD COURSE VIDEO ═══ -->
+<div class="tab-panel" id="tab-course_video_add">
+  <div class="ptitle">
+    <h1><i class="fa-solid fa-circle-play" style="color:#7c3aed"></i> Add Course Video Lesson</h1>
+    <p>Upload video lessons for any course. Unlimited file sizes supported.</p>
+  </div>
+  <div class="dc">
+    <div class="dc-head">
+      <div><h3>Video Lesson Upload Form</h3><p>Upload video content below</p></div>
+      <button class="btn btn-info btn-sm" onclick="switchTab('courses')"><i class="fa fa-list"></i> View Course List</button>
+    </div>
+    <div style="padding:22px">
+      <form method="POST" action="udemy_admin.php#courses" enctype="multipart/form-data">
+        <input type="hidden" name="action" value="save_course_video">
+        <div class="fgrid">
+          <div class="fg"><label>Select Course *</label>
+            <select name="course_id" id="video_course_id_select" required>
+              <?php foreach($all_courses as $c): ?>
+                <option value="<?=$c['id']?>"><?=htmlspecialchars($c['title'])?></option>
+              <?php endforeach; ?>
+            </select>
+          </div>
+          <div class="fg"><label>Section Name *</label><input type="text" name="section_name" required placeholder="e.g. Module 1: Introduction"></div>
+          <div class="fg"><label>Lesson Title *</label><input type="text" name="lesson_title" required placeholder="e.g. Lesson 1 - Getting Started"></div>
+          <div class="fg"><label>Duration</label><input type="text" name="duration" placeholder="00:15:30"></div>
+          <div class="fg"><label>Lesson Order</label><input type="number" name="sort_order" value="1"></div>
+          <div class="fg" style="grid-column: 1 / -1;"><label>Upload Video (Any Size Supported) *</label><input type="file" name="video_file" accept="video/*" required></div>
+        </div>
+        <div class="ffoot">
+          <button type="submit" class="btn btn-primary" style="background:linear-gradient(135deg,#7c3aed,#9333ea)"><i class="fa fa-upload"></i> Upload Lesson Video</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TAB: EDIT COURSE ═══ -->
+<div class="tab-panel" id="tab-course_edit">
+  <div class="ptitle">
+    <h1><i class="fas fa-pen" style="color:#2563eb"></i> Edit Course</h1>
+    <p>Modify course content, metadata and attached videos.</p>
+  </div>
+  <div class="dc">
+    <div class="dc-head">
+      <div><h3>Course Information</h3><p>Update course details</p></div>
+      <button class="btn btn-info btn-sm" onclick="switchTab('courses')"><i class="fa fa-list"></i> Back to Course List</button>
+    </div>
+    <div style="padding:22px">
+      <?php if($edit_course_data): ?>
+      <form method="POST" action="udemy_admin.php#courses" enctype="multipart/form-data">
+        <input type="hidden" name="action" value="update_course">
+        <input type="hidden" name="id" value="<?=$edit_course_data['id']?>">
+        <div class="fgrid">
+          <div class="fg"><label>Course Title</label><input type="text" name="title" value="<?=htmlspecialchars($edit_course_data['title'])?>" required></div>
+          <div class="fg"><label>Instructor</label><input type="text" value="<?=htmlspecialchars($edit_course_data['instructor_name'] ?? 'Admin')?>" readonly></div>
+          <div class="fg"><label>Subtitle</label><input type="text" name="subtitle" value="<?=htmlspecialchars($edit_course_data['subtitle'] ?? '')?>"></div>
+          <div class="fg" style="grid-column: 1 / -1;"><label>Description</label><textarea name="description"><?=htmlspecialchars($edit_course_data['description'] ?? '')?></textarea></div>
+          <div class="fg"><label>Section Name</label><input type="text" name="section_name" value="<?=htmlspecialchars($edit_course_data['section_name'] ?? '')?>"></div>
+          <div class="fg"><label>Lesson Title</label><input type="text" name="lesson_title" value="<?=htmlspecialchars($edit_course_data['lesson_title'] ?? '')?>"></div>
+          <div class="fg"><label>Level</label>
+            <select name="level">
+              <option value="Beginner" <?=$edit_course_data['level']=="Beginner"?"selected":""?>>Beginner</option>
+              <option value="Intermediate" <?=$edit_course_data['level']=="Intermediate"?"selected":""?>>Intermediate</option>
+              <option value="Advanced" <?=$edit_course_data['level']=="Advanced"?"selected":""?>>Advanced</option>
+            </select>
+          </div>
+          <div class="fg"><label>Category</label>
+            <select name="category_id" required>
+              <option value="">-- Select Category --</option>
+              <?php foreach($all_categories as $cat): ?>
+                <option value="<?=$cat['id']?>" <?=$edit_course_data['category_id']==$cat['id']?'selected':''?>><?=htmlspecialchars($cat['name'])?></option>
+              <?php endforeach; ?>
+            </select>
+          </div>
+          <div class="fg"><label>Price (₹)</label><input type="number" step="0.01" name="price" value="<?=$edit_course_data['price']?>"></div>
+          <div class="fg"><label>Rating</label><input type="text" name="rating" value="<?=$edit_course_data['rating']?>"></div>
+          <div class="fg"><label>Duration</label><input type="text" name="duration" value="<?=$edit_course_data['duration']?>"></div>
+          <div class="fg"><label>Sort Order</label><input type="number" name="sort_order" value="<?=$edit_course_data['sort_order']?>"></div>
+          <div class="fg"><label>Submitted Date</label><input type="text" value="<?=$edit_course_data['created_at']?>" readonly></div>
+          <div class="fg"><label>Status</label>
+            <select name="status">
+              <option value="Pending" <?=$edit_course_data['status']=="Pending"?"selected":""?>>Pending</option>
+              <option value="Approved" <?=$edit_course_data['status']=="Approved"?"selected":""?>>Approved</option>
+              <option value="Rejected" <?=$edit_course_data['status']=="Rejected"?"selected":""?>>Rejected</option>
+            </select>
+          </div>
+          <div class="fg" style="grid-column: 1 / -1;">
+            <label>Course Video File</label>
+            <?php if(!empty($edit_course_data['video_file'])): ?>
+              <video width="320" controls style="margin:10px 0;border-radius:8px;display:block;">
+                <source src="uploads/course/videos/<?=htmlspecialchars($edit_course_data['video_file'])?>" type="video/mp4">
+              </video>
+            <?php endif; ?>
+            <input type="file" name="video" accept="video/*">
+          </div>
+        </div>
+        <div class="ffoot">
+          <button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Update Course</button>
+        </div>
+      </form>
+      <?php else: ?>
+        <p style="color:var(--muted)">No course selected for editing. Please click "Edit" on a course in the <a href="#courses" onclick="switchTab('courses')" style="color:var(--accent);text-decoration:underline;">Course List</a>.</p>
+      <?php endif; ?>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TAB 6: TRAINING REQUESTS ═══ -->
+<div class="tab-panel" id="tab-requests">
+  <div class="ptitle"><h1><i class="fas fa-hand-paper" style="color:#00c6ff"></i> Training Requests</h1><p>View all requests and assign verified trainers.</p></div>
+  <div class="dc">
+    <div class="dc-head"><div><h3>All Requests</h3><p><?=count($all_corp_online)?> total</p></div></div>
     <div class="tw">
       <table>
-        <thead><tr><th>#</th><th>Trainer</th><th>Opp. ID</th><th>Date</th><th>Mode</th><th>Duration</th><th>Status</th></tr></thead>
+        <thead><tr><th>#</th><th>Company</th><th>Program</th><th>Assign Trainer ID</th><th>Session Date</th><th>Session Time</th><th>Participants</th><th>Duration</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead>
         <tbody>
-        <?php if(empty($all_sessions)): ?>
-          <tr><td colspan="7" style="text-align:center;color:var(--muted);padding:28px">No sessions logged yet.</td></tr>
-        <?php else: foreach($all_sessions as $i=>$s):
-          $m=strtolower($s['session_mode']??'online');
-          if(str_contains($m,'online'))$pill='<span class="mp mp-on"><i class="fas fa-wifi"></i> Online</span>';
-          elseif(str_contains($m,'physical'))$pill='<span class="mp mp-ph"><i class="fas fa-school"></i> Physical</span>';
-          else $pill='<span class="mp mp-od"><i class="fas fa-play"></i> On-Demand</span>';
-        ?>
+        <?php if(empty($all_corp_online)): ?>
+          <tr><td colspan="11" style="text-align:center;color:var(--muted);padding:28px">No requests.</td></tr>
+        <?php else: foreach($all_corp_online as $i=>$c): ?>
           <tr>
             <td><?=$i+1?></td>
-            <td><strong><?=htmlspecialchars($s['trainer_name']??'—')?></strong></td>
-            <td>#<?=$s['opportunity_id']??'—'?></td>
-            <td><?=date('M d, Y',strtotime($s['session_date']??'now'))?></td>
-            <td><?=$pill?></td>
-            <td><?=htmlspecialchars($s['duration']??'—')?></td>
-            <td><span class="bx <?=($s['status']??'scheduled')==='completed'?'bx-g':'bx-b'?>"><?=ucfirst($s['status']??'scheduled')?></span></td>
+            <td><strong><?=htmlspecialchars($c['company_name'])?></strong></td>
+            <td><?=htmlspecialchars($c['title'])?></td>
+            <td><?=htmlspecialchars($c['assigned_trainer_id'] ?? '-')?></td>
+            <td><?=htmlspecialchars($c['preferred_date'] ?? '-')?></td>
+            <td><?=htmlspecialchars($c['preferred_time'] ?? '-')?></td>
+            <td><?=htmlspecialchars($c['participants'] ?? '-')?></td>
+            <td><?=htmlspecialchars($c['duration_hours'] ?? '-')?></td>
+            <td><?=htmlspecialchars($c['amount'] ?? '-')?></td>
+            <td><span class="bx bx-g"><?=htmlspecialchars($c['class_status'] ?? 'Pending')?></span></td>
+            <td>
+              <div style="display:flex;gap:5px;">
+                <a href="udemy_admin.php?edit_training_id=<?=$c['id']?>#training_edit" onclick="switchTab('training_edit')" class="action-icon edit" title="Edit Training Request"><i class="fas fa-pen"></i></a>
+                <form method="POST" action="udemy_admin.php#requests" style="display:inline;" onsubmit="return confirm('Delete training request?');">
+                  <input type="hidden" name="action" value="delete_training_request">
+                  <input type="hidden" name="class_id" value="<?=$c['id']?>">
+                  <button type="submit" class="action-icon delete" title="Delete Training Request"><i class="fas fa-trash"></i></button>
+                </form>
+              </div>
+            </td>
           </tr>
         <?php endforeach; endif; ?>
         </tbody>
@@ -1326,15 +1811,152 @@ Your browser does not support video.
   </div>
 </div>
 
+<!-- ═══ TAB: EDIT TRAINING REQUEST ═══ -->
+<div class="tab-panel" id="tab-training_edit">
+  <div class="ptitle">
+    <h1><i class="fas fa-pen" style="color:#00c6ff"></i> Edit Training Request</h1>
+    <p>Update corporate training request parameters and status.</p>
+  </div>
+  <div class="dc">
+    <div class="dc-head">
+      <div><h3>Training Request Details</h3><p>Modify request parameters</p></div>
+      <button class="btn btn-info btn-sm" onclick="switchTab('requests')"><i class="fa fa-list"></i> Back to Requests</button>
+    </div>
+    <div style="padding:22px">
+      <?php if($edit_training_data): ?>
+      <form method="POST" action="udemy_admin.php#requests">
+        <input type="hidden" name="action" value="update_training_request">
+        <input type="hidden" name="class_id" value="<?=$edit_training_data['id']?>">
+        <div class="fgrid">
+          <div class="fg"><label>Company Name</label><input type="text" value="<?=htmlspecialchars($edit_training_data['company_name'])?>" readonly></div>
+          <div class="fg"><label>Program Title</label><input type="text" name="title" value="<?=htmlspecialchars($edit_training_data['title'])?>" required></div>
+          <div class="fg"><label>Assigned Trainer ID</label><input type="number" name="assigned_trainer_id" value="<?=$edit_training_data['assigned_trainer_id']?>"></div>
+          <div class="fg"><label>Preferred Date</label><input type="date" name="preferred_date" value="<?=$edit_training_data['preferred_date']?>"></div>
+          <div class="fg"><label>Preferred Time</label><input type="time" name="preferred_time" value="<?=$edit_training_data['preferred_time']?>"></div>
+          <div class="fg"><label>Participants</label><input type="number" name="participants" value="<?=$edit_training_data['participants']?>"></div>
+          <div class="fg"><label>Duration (Hours)</label><input type="number" name="duration_hours" value="<?=$edit_training_data['duration_hours']?>"></div>
+          <div class="fg"><label>Amount (₹)</label><input type="number" step="0.01" name="amount" value="<?=$edit_training_data['amount']?>"></div>
+          <div class="fg"><label>Status</label>
+            <select name="class_status">
+              <option value="pending" <?=$edit_training_data['class_status']=="pending"?"selected":""?>>Pending</option>
+              <option value="trainer_assigned" <?=$edit_training_data['class_status']=="trainer_assigned"?"selected":""?>>Trainer Assigned</option>
+              <option value="payment_pending" <?=$edit_training_data['class_status']=="payment_pending"?"selected":""?>>Payment Pending</option>
+              <option value="scheduled" <?=$edit_training_data['class_status']=="scheduled"?"selected":""?>>Scheduled</option>
+              <option value="in_progress" <?=$edit_training_data['class_status']=="in_progress"?"selected":""?>>In Progress</option>
+              <option value="completed" <?=$edit_training_data['class_status']=="completed"?"selected":""?>>Completed</option>
+              <option value="cancelled" <?=$edit_training_data['class_status']=="cancelled"?"selected":""?>>Cancelled</option>
+            </select>
+          </div>
+        </div>
+        <div class="ffoot">
+          <button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Update Request</button>
+        </div>
+      </form>
+      <?php else: ?>
+        <p style="color:var(--muted)">No training request selected for editing. Please click "Edit" on a request in the <a href="#requests" onclick="switchTab('requests')" style="color:var(--accent);text-decoration:underline;">Training Requests List</a>.</p>
+      <?php endif; ?>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TAB 7: SESSIONS ═══ -->
+<div class="tab-panel" id="tab-sessions">
+  <div class="ptitle"><h1><i class="fas fa-satellite-dish" style="color:#ff6b6b"></i> Live Session Monitor</h1><p>Physical, Online and On-Demand training sessions.</p></div>
+  <div class="dc">
+    <div class="dc-head"><div><h3>All Training Sessions</h3><p><?=count($all_sessions)?> sessions</p></div></div>
+    <div class="tw">
+      <table>
+        <thead><tr><th>#</th><th>Student</th><th>Program</th><th>Skill Required</th><th>Mode</th><th>Session Date</th><th>Session Time</th><th>Duration</th><th>Trainer ID</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody>
+        <?php if(empty($all_sessions)): ?>
+          <tr><td colspan="12" style="text-align:center;color:var(--muted);padding:28px">No sessions logged yet.</td></tr>
+        <?php else: foreach($all_sessions as $i=>$s): ?>
+          <tr>
+            <td><?=$i+1?></td>
+            <td><?=htmlspecialchars($s['student_name'] ?? 'Student')?></td>
+            <td><?=htmlspecialchars($s['title'] ?? '-')?></td>
+            <td><?=htmlspecialchars($s['skills_required'] ?? '-')?></td>
+            <td><?=htmlspecialchars($s['mode'] ?? '-')?></td>
+            <td><?=htmlspecialchars($s['preferred_date'] ?? '-')?></td>
+            <td><?=htmlspecialchars($s['preferred_time'] ?? '-')?></td>
+            <td><?=htmlspecialchars($s['duration_hours'] ?? '-')?></td>
+            <td><?=htmlspecialchars($s['assigned_trainer_id'] ?? '-')?></td>
+            <td><?=htmlspecialchars($s['amount'] ?? '-')?></td>
+            <td><span class="bx bx-g"><?=htmlspecialchars($s['class_status'] ?? 'Active')?></span></td>
+            <td>
+              <div style="display:flex;gap:5px;">
+                <a href="udemy_admin.php?edit_session_id=<?=$s['id']?>#session_edit" onclick="switchTab('session_edit')" class="action-icon edit" title="Edit Live Session"><i class="fas fa-pen"></i></a>
+                <form method="POST" action="udemy_admin.php#sessions" style="display:inline;" onsubmit="return confirm('Delete live session?');">
+                  <input type="hidden" name="action" value="delete_session">
+                  <input type="hidden" name="session_id" value="<?=$s['id']?>">
+                  <button type="submit" class="action-icon delete" title="Delete Live Session"><i class="fas fa-trash"></i></button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        <?php endforeach; endif; ?>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TAB: EDIT SESSION ═══ -->
+<div class="tab-panel" id="tab-session_edit">
+  <div class="ptitle">
+    <h1><i class="fas fa-pen" style="color:#ff6b6b"></i> Edit Live Session</h1>
+    <p>Modify session details, timing, and trainer assignment.</p>
+  </div>
+  <div class="dc">
+    <div class="dc-head">
+      <div><h3>Session Details</h3><p>Update live session details</p></div>
+      <button class="btn btn-info btn-sm" onclick="switchTab('sessions')"><i class="fa fa-list"></i> Back to Sessions</button>
+    </div>
+    <div style="padding:22px">
+      <?php if($edit_session_data): ?>
+      <form method="POST" action="udemy_admin.php#sessions">
+        <input type="hidden" name="action" value="update_session">
+        <input type="hidden" name="session_id" value="<?=$edit_session_data['id']?>">
+        <div class="fgrid">
+          <div class="fg"><label>Student Name</label><input type="text" value="<?=htmlspecialchars($edit_session_data['student_name'] ?? '')?>" readonly></div>
+          <div class="fg"><label>Program Title</label><input type="text" name="title" value="<?=htmlspecialchars($edit_session_data['title'] ?? '')?>"></div>
+          <div class="fg"><label>Skill Required</label><input type="text" name="skills_required" value="<?=htmlspecialchars($edit_session_data['skills_required'] ?? '')?>"></div>
+          <div class="fg"><label>Mode</label>
+            <select name="mode">
+              <option value="Online" <?=($edit_session_data['mode']??'')=="Online"?"selected":""?>>Online</option>
+              <option value="Offline" <?=($edit_session_data['mode']??'')=="Offline"?"selected":""?>>Offline</option>
+              <option value="Hybrid" <?=($edit_session_data['mode']??'')=="Hybrid"?"selected":""?>>Hybrid</option>
+            </select>
+          </div>
+          <div class="fg"><label>Session Date</label><input type="date" name="preferred_date" value="<?=$edit_session_data['preferred_date'] ?? ''?>"></div>
+          <div class="fg"><label>Session Time</label><input type="time" name="preferred_time" value="<?=$edit_session_data['preferred_time'] ?? ''?>"></div>
+          <div class="fg"><label>Duration (Hours)</label><input type="number" name="duration_hours" value="<?=$edit_session_data['duration_hours'] ?? 0?>"></div>
+          <div class="fg"><label>Assigned Trainer ID</label><input type="number" name="assigned_trainer_id" value="<?=$edit_session_data['assigned_trainer_id'] ?? ''?>"></div>
+          <div class="fg"><label>Amount (₹)</label><input type="number" step="0.01" name="amount" value="<?=$edit_session_data['amount'] ?? 0?>"></div>
+          <div class="fg"><label>Status</label>
+            <select name="class_status">
+              <option value="pending" <?=($edit_session_data['class_status']??'')=="pending"?"selected":""?>>Pending</option>
+              <option value="scheduled" <?=($edit_session_data['class_status']??'')=="scheduled"?"selected":""?>>Scheduled</option>
+              <option value="in_progress" <?=($edit_session_data['class_status']??'')=="in_progress"?"selected":""?>>In Progress</option>
+              <option value="completed" <?=($edit_session_data['class_status']??'')=="completed"?"selected":""?>>Completed</option>
+              <option value="cancelled" <?=($edit_session_data['class_status']??'')=="cancelled"?"selected":""?>>Cancelled</option>
+            </select>
+          </div>
+        </div>
+        <div class="ffoot">
+          <button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Update Session</button>
+        </div>
+      </form>
+      <?php else: ?>
+        <p style="color:var(--muted)">No session selected for editing. Please click "Edit" on a session in the <a href="#sessions" onclick="switchTab('sessions')" style="color:var(--accent);text-decoration:underline;">Live Sessions Monitor</a>.</p>
+      <?php endif; ?>
+    </div>
+  </div>
+</div>
+
 <!-- ═══ TAB 8: REPORTS ═══ -->
 <div class="tab-panel" id="tab-reports">
   <div class="ptitle"><h1><i class="fas fa-file-lines" style="color:#6c63ff"></i> Reports & Auditing</h1><p>Platform performance and audit reports.</p></div>
-  <div class="stats-grid">
-    <div class="scard"><div class="glow" style="background:#6c63ff"></div><div class="sicon" style="color:#6c63ff"><i class="fas fa-users"></i></div><div class="slabel">Registrations</div><div class="sval"><?=$total_users?></div><div class="ssub">All time</div></div>
-    <div class="scard"><div class="glow" style="background:#43e97b"></div><div class="sicon" style="color:#43e97b"><i class="fas fa-check-double"></i></div><div class="slabel">Completion Rate</div><div class="sval"><?=$total_sessions>0?round(($total_certs/max($total_sessions,1))*100).'%':'—'?></div><div class="ssub">Sessions→Certs</div></div>
-    <div class="scard"><div class="glow" style="background:#f7971e"></div><div class="sicon" style="color:#f7971e"><i class="fas fa-hourglass-half"></i></div><div class="slabel">Pending Reviews</div><div class="sval"><?=$pending_trainers+$pending_courses?></div><div class="ssub">Trainer+Course</div></div>
-    <div class="scard"><div class="glow" style="background:#a855f7"></div><div class="sicon" style="color:#a855f7"><i class="fas fa-handshake"></i></div><div class="slabel">Active Requests</div><div class="sval"><?=$unassigned??0?></div><div class="ssub">Unassigned</div></div>
-  </div>
   <div class="dc">
     <div class="dc-head"><div><h3>Platform Summary Report</h3><p>Auto-generated audit log</p></div><button class="btn btn-info btn-sm" onclick="window.print()"><i class="fas fa-print"></i> Print</button></div>
     <div style="padding:20px">
@@ -1342,7 +1964,7 @@ Your browser does not support video.
         <thead><tr><th>Metric</th><th>Value</th><th>Health</th></tr></thead>
         <tbody>
         <?php
-        $rows=[['Total Registered Users',$total_users],['Active Students',$total_students],['Verified Trainers',$total_trainers],['Pending Trainer Approvals',$pending_trainers],['Total Courses',$total_courses],['Courses Pending',$pending_courses],['Training Sessions',$total_sessions],['Certificates Issued',$total_certs],['Corporate Requests',$total_corporates],['Broadcast Notifications',$total_notifs]];
+        $rows=[['Total Registered Users',$total_users],['Active Students',$total_students],['Verified Trainers',$total_trainers],['Pending Trainer Approvals',$pending_trainers],['Total Courses',$total_courses],['Courses Pending',$pending_courses],['Training Sessions',$total_sessions],['Certificates Issued',$total_certs],['Corporate Requests',$total_corporates],['Total Employees',$total_employees],['Broadcast Notifications',$total_notifs]];
         foreach($rows as [$l,$v]):
         ?>
           <tr>
@@ -1394,15 +2016,13 @@ Your browser does not support video.
         <tbody>
         <?php if(empty($all_certs)): ?>
           <tr><td colspan="6" style="text-align:center;color:var(--muted);padding:28px">No certificates issued yet.</td></tr>
-        <?php else: foreach($all_certs as $i=>$c):
-          $gc = match($c['grade']){'Distinction','Excellent'=>'bx-g','Merit'=>'bx-b',default=>'bx-gy'};
-        ?>
+        <?php else: foreach($all_certs as $i=>$c): ?>
           <tr>
             <td><?=$i+1?></td>
             <td><strong><?=htmlspecialchars($c['name']??'—')?></strong></td>
             <td><?=htmlspecialchars($c['email']??'—')?></td>
             <td><?=htmlspecialchars($c['course_name'])?></td>
-            <td><span class="bx <?=$gc?>"><?=htmlspecialchars($c['grade'])?></span></td>
+            <td><span class="bx bx-g"><?=htmlspecialchars($c['grade'])?></span></td>
             <td><?=date('M d, Y H:i',strtotime($c['issued_at']))?></td>
           </tr>
         <?php endforeach; endif; ?>
@@ -1436,95 +2056,33 @@ Your browser does not support video.
       </form>
     </div>
   </div>
-  <div class="dc">
-    <div class="dc-head"><div><h3>Notification History</h3><p>Last 50 broadcasts</p></div></div>
-    <div style="padding:18px">
-      <?php if(empty($all_notifs)): ?>
-        <div style="text-align:center;color:var(--muted);padding:32px"><i class="fas fa-bell-slash" style="font-size:2rem;margin-bottom:10px;display:block"></i>No notifications sent yet.</div>
-      <?php else: foreach($all_notifs as $n): ?>
-        <div class="ni">
-          <div class="ni-ico"><i class="fas fa-bell"></i></div>
-          <div style="flex:1">
-            <div class="ni-t"><?=htmlspecialchars($n['title'])?></div>
-            <div style="color:var(--text);font-size:.81rem;margin:4px 0"><?=htmlspecialchars($n['body'])?></div>
-            <div class="ni-m"><span class="bx bx-b" style="font-size:.64rem"><?=htmlspecialchars($n['target_role'])?></span> &nbsp;<?=date('M d, Y H:i',strtotime($n['created_at']))?></div>
-          </div>
-        </div>
-      <?php endforeach; endif; ?>
-    </div>
-  </div>
 </div>
 
 <!-- ═══ TAB 11: SYSTEM AUTOMATION ═══ -->
 <div class="tab-panel" id="tab-automation">
   <div class="ptitle">
     <h1><i class="fas fa-robot" style="color:#00c6ff"></i> Automated Actions Engine</h1>
-    <p>Zero-maintenance operations: Platform automatically listens to user actions and responds using database triggers and rules.</p>
+    <p>Zero-maintenance operations: Platform automatically responds to system triggers.</p>
   </div>
-  
-  <div class="stats-grid" style="grid-template-columns: repeat(3, 1fr); margin-bottom: 22px">
-    <div class="scard">
-      <div class="glow" style="background:#00c6ff"></div>
-      <div class="sicon" style="color:#00c6ff"><i class="fas fa-magic"></i></div>
-      <div class="slabel">Engine Status</div>
-      <div class="sval">Active</div>
-      <div class="ssub">Fully Autonomous</div>
-    </div>
-    <div class="scard">
-      <div class="glow" style="background:#43e97b"></div>
-      <div class="sicon" style="color:#43e97b"><i class="fas fa-history"></i></div>
-      <div class="slabel">Total Actions</div>
-      <div class="sval counter"><?= count($all_auto_logs) ?></div>
-      <div class="ssub">Auto-logged responses</div>
-    </div>
-    <div class="scard">
-      <div class="glow" style="background:#a855f7"></div>
-      <div class="sicon" style="color:#a855f7"><i class="fas fa-server"></i></div>
-      <div class="slabel">Trigger Type</div>
-      <div class="sval">Real-time</div>
-      <div class="ssub">Action-driven hooks</div>
-    </div>
-  </div>
-
   <div class="dc">
     <div class="dc-head">
-      <div><h3>Automation History Log</h3><p>Last 50 automated system actions</p></div>
-      <div class="srch"><i class="fas fa-search"></i><input type="text" id="autosrch" placeholder="Filter log..." onkeyup="filterTable('autosrch','autotable')"/></div>
+      <div><h3>Automation Log</h3><p>Recent activity</p></div>
     </div>
     <div class="tw">
-      <table id="autotable">
-        <thead>
-          <tr>
-            <th>Time</th>
-            <th>Trigger/Action Type</th>
-            <th>Target Table</th>
-            <th>Record ID</th>
-            <th>Automation Description</th>
-            <th>Status</th>
-          </tr>
-        </thead>
+      <table>
+        <thead><tr><th>Time</th><th>Trigger</th><th>Target Table</th><th>Record ID</th><th>Description</th></tr></thead>
         <tbody>
-          <?php if(empty($all_auto_logs)): ?>
-            <tr><td colspan="6" style="text-align:center;color:var(--muted);padding:28px">No automated actions logged yet. Operations are monitored in real-time.</td></tr>
-          <?php else: foreach($all_auto_logs as $log): 
-            $badge = match($log['action_type']) {
-              'trainer_auto_approve' => 'bx-g',
-              'course_auto_approve' => 'bx-p',
-              'class_auto_assign', 'opp_auto_assign' => 'bx-b',
-              'zoom_auto_generate' => 'bx-o',
-              'certificate_auto_issue' => 'bx-g',
-              default => 'bx-gy'
-            };
-          ?>
-            <tr>
-              <td style="white-space:nowrap;font-size:.78rem;color:var(--muted)"><?= date('M d, Y H:i:s', strtotime($log['created_at'])) ?></td>
-              <td><span class="bx <?= $badge ?>" style="font-size:.68rem"><?= htmlspecialchars(str_replace('_', ' ', strtoupper($log['action_type']))) ?></span></td>
-              <td style="font-family:monospace;font-size:.78rem;color:var(--muted)"><?= htmlspecialchars($log['target_table']) ?></td>
-              <td>#<?= $log['target_id'] ?></td>
-              <td><strong><?= htmlspecialchars($log['description']) ?></strong></td>
-              <td><span class="bx bx-g"><i class="fas fa-circle-check"></i> Executed</span></td>
-            </tr>
-          <?php endforeach; endif; ?>
+        <?php if(empty($all_auto_logs)): ?>
+          <tr><td colspan="5" style="text-align:center;color:var(--muted);padding:28px">No actions logged yet.</td></tr>
+        <?php else: foreach($all_auto_logs as $log): ?>
+          <tr>
+            <td><?=date('M d, Y H:i:s', strtotime($log['created_at']))?></td>
+            <td><span class="bx bx-b"><?=htmlspecialchars($log['action_type'])?></span></td>
+            <td><?=htmlspecialchars($log['target_table'])?></td>
+            <td>#<?=$log['target_id']?></td>
+            <td><strong><?=htmlspecialchars($log['description'])?></strong></td>
+          </tr>
+        <?php endforeach; endif; ?>
         </tbody>
       </table>
     </div>
@@ -1538,18 +2096,64 @@ Your browser does not support video.
 function switchTab(name) {
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.sb-item').forEach(i => i.classList.remove('active'));
+  
   const panel = document.getElementById('tab-' + name);
   if (panel) panel.classList.add('active');
+  
   document.querySelectorAll('.sb-item').forEach(item => {
     if (item.getAttribute('href') === '#' + name) item.classList.add('active');
   });
+  
+  if (name === 'emp_add' || name === 'emp_list' || name === 'emp_edit') {
+      document.getElementById("employeeMenu").style.display = "block";
+      document.getElementById("employeeArrow").classList.add("rotate");
+  }
+  
   history.replaceState(null, '', '#' + name);
 }
 
-// Auto-switch from URL hash
+// Auto-switch from URL hash or query params
 (function() {
   const hash = window.location.hash.replace('#', '');
-  const valid = ['analytics','trainers','students','corporate','courses','requests','sessions','reports','certificates','notifications','automation'];
+  const urlParams = new URLSearchParams(window.location.search);
+  
+  if (urlParams.has('edit_trainer_id')) {
+    switchTab('trainer_edit');
+    return;
+  }
+  if (urlParams.has('edit_student_id')) {
+    switchTab('student_edit');
+    return;
+  }
+  if (urlParams.has('edit_corporate_id')) {
+    switchTab('corporate_edit');
+    return;
+  }
+  if (urlParams.has('edit_employee_id')) {
+    switchTab('emp_edit');
+    return;
+  }
+  if (urlParams.has('edit_course_id')) {
+    switchTab('course_edit');
+    return;
+  }
+  if (urlParams.has('add_video_course_id')) {
+    const cid = urlParams.get('add_video_course_id');
+    const select = document.getElementById('video_course_id_select');
+    if (select) select.value = cid;
+    switchTab('course_video_add');
+    return;
+  }
+  if (urlParams.has('edit_training_id')) {
+    switchTab('training_edit');
+    return;
+  }
+  if (urlParams.has('edit_session_id')) {
+    switchTab('session_edit');
+    return;
+  }
+  
+  const valid = ['analytics','trainers','students','corporate','courses','requests','sessions','reports','certificates','notifications','automation','emp_add','emp_list','emp_edit','trainer_add','trainer_edit','student_add','student_edit','corporate_add','corporate_edit','course_add','course_edit','course_video_add','training_edit','session_edit'];
   if (hash && valid.includes(hash)) switchTab(hash);
 })();
 
@@ -1561,27 +2165,19 @@ function filterTable(inputId, tableId) {
   });
 }
 
-// Animate counter numbers
-document.addEventListener('DOMContentLoaded', () => {
-  document.querySelectorAll('.sval.counter').forEach(el => {
-    const end = parseInt(el.textContent);
-    if (isNaN(end) || end === 0) return;
-    let start = 0;
-    const step = Math.ceil(end / 40);
-    const timer = setInterval(() => {
-      start = Math.min(start + step, end);
-      el.textContent = start;
-      if (start >= end) clearInterval(timer);
-    }, 20);
-  });
-  // Animate bars
-  setTimeout(() => {
-    document.querySelectorAll('.bar-fill').forEach(b => {
-      const w = b.style.width; b.style.width = '0';
-      setTimeout(() => b.style.width = w, 80);
-    });
-  }, 150);
-});
+function toggleEmployeeMenu(e){
+    e.preventDefault();
+    let menu = document.getElementById("employeeMenu");
+    let arrow = document.getElementById("employeeArrow");
+    if(menu.style.display == "block"){
+        menu.style.display = "none";
+        arrow.classList.remove("rotate");
+    } else {
+        menu.style.display = "block";
+        arrow.classList.add("rotate");
+    }
+}
 </script>
 </body>
 </html>
+

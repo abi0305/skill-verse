@@ -1678,7 +1678,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 <!-- FOOTER -->
 <footer class="bg-slate-950 border-t border-slate-900 py-4 shrink-0 text-center text-xs text-slate-500">
-    <p>© 2026 Udemy - Faculty Trainer Management Platform. Built for University College of Engineering.</p>
+    <p>© Skill verse - Faculty Trainer Management Platform.</p>
 </footer>
 
 <script>

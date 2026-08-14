@@ -2,3 +2,7 @@
 [subramani.kumar30@gmail.com] Mail error: SMTP Error: Could not authenticate.
 [subramani.kumar30@gmail.com] Mail error: SMTP Error: Could not authenticate.
 [jorie@gmail.com] Mail error: SMTP Error: Could not connect to SMTP host. Failed to connect to server
+[rosy2@gmail.com] Mail error: SMTP Error: Could not authenticate.
+[abinayar629@gmail.com] Mail error: SMTP Error: Could not connect to SMTP host. Failed to connect to server
+[abinayar629@gmail.com] Mail error: SMTP Error: Could not connect to SMTP host. Failed to connect to server
+[abinayar629@gmail.com] Mail error: SMTP Error: Could not connect to SMTP host. Failed to connect to server

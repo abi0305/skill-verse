@@ -213,9 +213,9 @@ button:hover{
         value="<?php echo htmlspecialchars($row['website']); ?>">
 
     <label>Address</label>
-    <textarea
+    <input type="textarea"
         name="address"
-        rows="3"><?php echo htmlspecialchars($row['address']); ?></textarea>
+        value="<?php echo htmlspecialchars($row['address']); ?>">
 
     <hr>
 
